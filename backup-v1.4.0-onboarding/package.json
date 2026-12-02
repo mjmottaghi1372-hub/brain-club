@@ -1,0 +1,14 @@
+{
+  "name": "brain-club",
+  "version": "1.1.1",
+  "private": true,
+  "description": "باشگاه نورونی‌ها — بازی‌های شناختی (PWA)",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/run.js"
+  },
+  "devDependencies": {
+    "clean-css-cli": "^5.6.3",
+    "terser": "^5.51.4"
+  }
+}

@@ -124,16 +124,26 @@ function showAddProfileModal(roleId = null) {
     const avatars = ['🦁', '🐼', '🦊', '🐯', '🐸', '🚀', '🦄', '🐶', '🐱', '🧸', '👩', '👨', '👵', '👴'];
     let selectedAvatar = role ? role.defaultAvatar : '👤';
 
+    // v1.4.1: سن پیش‌فرض هوشمند بر اساس نقش؛ گروه سنی از سن محاسبه می‌شود
+    const DEFAULT_AGE_BY_ROLE = { child1: 9, child2: 7, mom: 34, dad: 37 };
+    const defaultAge = (role && DEFAULT_AGE_BY_ROLE[role.id]) ? DEFAULT_AGE_BY_ROLE[role.id] : 25;
+
+    const ageHint = (v) => {
+        const g = ageGroupFromAge(v);
+        if (!g) return 'یک سن بین ۳ تا ۱۱۰ وارد کن';
+        const label = g === 'child' ? 'کودک' : g === 'teen' ? 'نوجوان' : 'بزرگسال';
+        return 'گروه سنی: ' + label + ' — سطوح بازی‌ها بر همین اساس تنظیم می‌شود';
+    };
+
     const modalText = `
         <p style="margin-top:0; font-weight:700; color:#0984e3;">اسم ${role ? role.label : 'عضو جدید'} چیه؟</p>
         <input type="text" id="new-profile-name" placeholder="اسم رو وارد کن..." style="width:100%; padding:12px; font-size:16px; border:2px solid #b2bec3; border-radius:8px; margin-bottom:15px; text-align:center; font-family:inherit;">
         
-        <div style="font-size:14px; font-weight:700; margin-bottom:5px; color:#636e72; text-align:right;">گروه سنی:</div>
-        <select id="new-profile-age" style="width:100%; padding:10px; font-size:15px; border:2px solid #b2bec3; border-radius:8px; margin-bottom:15px; font-family:inherit; background:#fff;">
-            <option value="child">کودک (زیر ۱۲ سال)</option>
-            <option value="teen">نوجوان (۱۲ تا ۱۸ سال)</option>
-            <option value="adult">بزرگسال (بالای ۱۸ سال)</option>
-        </select>
+        <div style="font-size:14px; font-weight:700; margin-bottom:5px; color:#636e72; text-align:right;">سن دقیق:</div>
+        <input type="number" id="new-profile-age" inputmode="numeric" min="3" max="110" value="${defaultAge}"
+               placeholder="مثلاً ۱۰"
+               style="width:100%; padding:12px; font-size:16px; border:2px solid #b2bec3; border-radius:8px; margin-bottom:6px; text-align:center; font-family:inherit; box-sizing:border-box;">
+        <div id="age-group-hint" style="font-size:12px; color:#0984e3; font-weight:700; margin-bottom:15px; text-align:right; min-height:18px;">${ageHint(defaultAge)}</div>
 
         <div style="font-size:14px; font-weight:700; margin-bottom:10px; color:#636e72; text-align:right;">یک آواتار انتخاب کن:</div>
         <div id="avatar-selector" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center;">
@@ -162,7 +172,8 @@ function showAddProfileModal(roleId = null) {
             class: 'primary', 
             action: () => {
                 const nameInput = document.getElementById('new-profile-name').value.trim();
-                const ageInput = document.getElementById('new-profile-age').value;
+                const ageField = document.getElementById('new-profile-age');
+                const ageValue = ageField ? ageField.value : '';
                 if (!nameInput) {
                     const nameField = document.getElementById('new-profile-name');
                     if (nameField) {
@@ -172,26 +183,57 @@ function showAddProfileModal(roleId = null) {
                     }
                     return;
                 }
-                
+
+                // v1.4.1: سن اعتبارسنجی و گروه سنی خودکار تعیین می‌شود
+                const ageNum = parseInt(ageValue, 10);
+                if (!isFinite(ageNum) || ageNum < 3 || ageNum > 110) {
+                    if (ageField) {
+                        ageField.style.borderColor = '#d63031';
+                        ageField.focus();
+                    }
+                    const hintEl = document.getElementById('age-group-hint');
+                    if (hintEl) { hintEl.innerText = '⚠️ یک سن بین ۳ تا ۱۱۰ وارد کن'; hintEl.style.color = '#d63031'; }
+                    return;
+                }
+
                 const newId = role ? role.id : 'custom_' + Date.now();
-                const newProfile = createDefaultState(newId, nameInput, selectedAvatar, ageInput);
-                
+                const newProfile = createDefaultState(newId, nameInput, selectedAvatar, ageNum);
+
                 appDB.profiles[newId] = newProfile;
                 appDB.activeProfileId = newId;
                 state = newProfile;
-                
+                applyTheme(newProfile.ageGroup);
+
                 saveDatabase(appDB);
                 closeModal();
                 playSound('win');
-                goToMenu();
+
+                // v1.4.1: پس از ثبت، مستقیم به ارزیابی اولیه می‌رویم
+                if (typeof startAssessment === 'function') startAssessment();
+                else goToMenu();
             } 
         },
         { text: 'انصراف', class: 'secondary', action: closeModal }
     ]);
     
+    // به‌روزرسانی زندهٔ برچسب گروه سنی
     setTimeout(() => {
         const input = document.getElementById('new-profile-name');
         if (input) input.focus();
+
+        const ageEl = document.getElementById('new-profile-age');
+        const hintEl = document.getElementById('age-group-hint');
+        if (ageEl && hintEl) {
+            const sync = () => {
+                const raw = ageEl.value;
+                const g = ageGroupFromAge(raw);
+                hintEl.innerText = ageHint(raw);
+                hintEl.style.color = g ? '#0984e3' : '#d63031';
+                ageEl.style.borderColor = g ? '#b2bec3' : '#d63031';
+            };
+            ageEl.addEventListener('input', sync);
+            sync();
+        }
     }, 100);
 }
 
@@ -381,8 +423,8 @@ function updateMenuDisplay() {
     const readfreeBtn = document.getElementById('readfree-btn');
     if (readfreeBtn) readfreeBtn.classList.toggle('active', state.readFreeMode);
 
+    if (typeof renderGoalChip === 'function') renderGoalChip();
     if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
-    renderAssessmentCard();
     renderDailyWorkoutCard();
     renderLumosityGrid();
     refreshIcons();
@@ -1010,20 +1052,139 @@ function renderActivityChart() {
     }, 80);
 }
 
-function renderAssessmentCard() {
-    const card = document.getElementById('assessment-card');
-    if (!card) return;
 
-    if (state.assessmentCompleted) {
-        card.style.display = 'none';
+
+// ==========================================
+// GOAL SETTING (v1.4.1) — انتخاب هدف پس از ارزیابی
+// ==========================================
+
+// نگاشت دامنه → آیکون و رنگ از DOMAINS خوانده می‌شود
+
+// نشانگر هدف فعال در بالای داشبورد (v1.4.1)
+function renderGoalChip() {
+    const box = document.getElementById('dash-goal');
+    if (!box) return;
+
+    const g = (typeof goalLabel === 'function') ? goalLabel() : null;
+
+    // حالت بدون هدف: دعوت ملایم (جلوگیری از بن‌بست اگر کاربر ارزیابی را رد کند)
+    if (!g) {
+        box.hidden = false;
+        box.classList.add('is-empty');
+        box.style.removeProperty('--goal-color');
+        box.innerHTML =
+            '<span class="dash-goal-icon" aria-hidden="true">' +
+                '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>' +
+            '</span>' +
+            '<span class="dash-goal-body">' +
+                '<span class="dash-goal-kicker">هنوز هدفی انتخاب نکردی</span>' +
+                '<span class="dash-goal-msg">هدف خودت رو انتخاب کن تا تمرین‌ها شخصی‌سازی بشن</span>' +
+            '</span>' +
+            '<button class="dash-goal-cta" type="button" onclick="showGoalSetting()">انتخاب</button>';
         return;
     }
 
-    card.style.display = 'flex';
-    card.style.background = 'linear-gradient(135deg, #f39c12, #e67e22)';
-    card.querySelector('.as-btn').innerText = 'شروع ارزیابی';
-    card.querySelector('.as-btn').onclick = () => { startAssessment(); };
-    card.querySelector('p').innerText = 'سطح توانایی‌های شناختی خودت رو بسنج!';
+    box.classList.remove('is-empty');
+
+    box.hidden = false;
+    box.style.setProperty('--goal-color', g.color);
+    box.innerHTML = 
+        '<span class="dash-goal-icon" aria-hidden="true"><i data-lucide="' + g.icon + '"></i></span>' +
+        '<span class="dash-goal-body">' +
+            '<span class="dash-goal-kicker">هدف من</span>' +
+            '<span class="dash-goal-msg">' + g.message + '</span>' +
+        '</span>' +
+        '<button class="dash-goal-edit" type="button" onclick="showGoalSetting()" aria-label="تغییر هدف">' +
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
+        '</button>';
+
+    if (typeof refreshIcons === 'function') refreshIcons(box);
+}
+
+function renderGoalOptions() {
+    const box = document.getElementById('goal-options');
+    if (!box) return;
+
+    const ageGroup = (state && state.ageGroup) || 'child';
+    box.innerHTML = '';
+
+    Object.keys(DOMAINS).forEach((domainKey, i) => {
+        const domain = DOMAINS[domainKey];
+        const message = (typeof getGoalMessage === 'function') ? getGoalMessage(domainKey, ageGroup) : 
+            ((GOAL_MESSAGES[domainKey] || {})[ageGroup === 'child' ? 'child' : 'adult'] || '');
+        const selected = state.userGoal === domainKey;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'goal-card' + (selected ? ' is-selected' : '');
+        card.setAttribute('role', 'radio');
+        card.setAttribute('aria-checked', selected ? 'true' : 'false');
+        card.setAttribute('data-domain', domainKey);
+        card.style.setProperty('--domain-color', domain.color);
+        card.style.setProperty('--i', String(i));
+        card.onclick = function () { chooseGoal(domainKey); };
+
+        card.innerHTML = 
+            '<span class="goal-card-icon" aria-hidden="true">' +
+                '<i data-lucide="' + domain.icon + '"></i>' +
+            '</span>' +
+            '<span class="goal-card-body">' +
+                '<span class="goal-card-domain">' + domain.name + '</span>' +
+                '<span class="goal-card-msg">' + message + '</span>' +
+            '</span>' +
+            '<span class="goal-card-check" aria-hidden="true">' +
+                '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' +
+            '</span>';
+
+        box.appendChild(card);
+    });
+
+    if (typeof refreshIcons === 'function') refreshIcons(box);
+}
+
+// ورود به صفحهٔ هدف‌گذاری
+function showGoalSetting() {
+    if (typeof loadExtraCss === 'function') loadExtraCss();
+    history.pushState({ page: 'goal' }, '');
+    showScreen('screen-goal-setting');
+    renderGoalOptions();
+}
+
+// از صفحهٔ نتیجهٔ ارزیابی (یا هر جای دیگر) به هدف‌گذاری برو
+function goToGoalSetting() {
+    // اگر کاربر قبلاً هدفی انتخاب کرده، مستقیم به منو
+    if (state.userGoal) { goToMenu(); return; }
+    playSound('click');
+    showGoalSetting();
+}
+
+// انتخاب هدف: ذخیره + بازگشت به منو
+function chooseGoal(domainKey) {
+    if (!DOMAINS[domainKey]) return;
+    state.userGoal = domainKey;
+    state.userGoalAt = Date.now();
+    saveState();
+    playSound('win');
+    if (typeof haptic === 'function') haptic('level');
+
+    // علامت‌گذاری بصری کوتاه قبل از رفتن
+    document.querySelectorAll('.goal-card').forEach(function (c) {
+        const on = c.getAttribute('data-domain') === domainKey;
+        c.classList.toggle('is-selected', on);
+        c.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+
+    setTimeout(function () { goToMenu(); }, 260);
+}
+
+// برچسب کوتاه هدف برای هدر داشبورد
+function goalLabel() {
+    const g = state && state.userGoal;
+    if (!g || !DOMAINS[g]) return null;
+    const d = DOMAINS[g];
+    const ageGroup = state.ageGroup || 'child';
+    const msg = (typeof getGoalMessage === 'function') ? getGoalMessage(g, ageGroup) : '';
+    return { key: g, name: d.name, icon: d.icon, color: d.color, message: msg };
 }
 
 function startAssessment() {

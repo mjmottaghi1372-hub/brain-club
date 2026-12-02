@@ -2,7 +2,7 @@
 
 > **فایل حافظهٔ پروژه (Context File).**
 > هر توسعه‌دهنده یا هوش مصنوعی دیگری که روی این پروژه کار می‌کند، باید ابتدا این فایل را بخواند.
-> آخرین به‌روزرسانی: نسخه **۱٫۴٫۰** — ۳۷۲ تست سبز.
+> آخرین به‌روزرسانی: نسخه **۱٫۴٫۱** — ۳۹۷ تست سبز.
 
 ---
 
@@ -43,7 +43,7 @@
 | ذخیره‌سازی | **IndexedDB** (`brainClubDB` v1) | ۱۰۰٪ محلی — بدون بک‌اند، بدون شبکه |
 | آفلاین | **Service Worker** + `manifest.json` | کش `neuron-club-v16` |
 | بیلد | **terser** + **clean-css** (`build.js`) | اجرای دستی: `npm run build` |
-| تست | هارنس خانگی (`test/_harness.js`) | ۳۷۲ تست، اجرا با `node test/run.js` |
+| تست | هارنس خانگی (`test/_harness.js`) | ۳۹۷ تست، اجرا با `node test/run.js` |
 
 ### اصول معماری
 1. **بدون بک‌اند و بدون شبکه.** هیچ داده‌ای از دستگاه خارج نمی‌شود. تنها منبع خارجی، فونت Google Fonts است که best-effort کش می‌شود.
@@ -212,6 +212,8 @@ appDB = {
   streak, lastPlayDate,
   readFreeMode,                               // حالت کودک
   dailyPlaySeconds, dailyPlayDate,
+  age,                                        // سن دقیق (v1.4.1)
+  userGoal,                                   // دامنهٔ هدف انتخاب‌شده (v1.4.1)
   soundEnabled,
   games: {                                    // برای هر ۱۳ کلید
     [key]: {
@@ -280,6 +282,39 @@ resetAdaptive()                // پاک‌سازی
 
 **ضریب امتیاز:** `getAdaptiveScoreMultiplier()` بر اساس سطح لحظه‌ای، امتیاز را تعدیل می‌کند.
 
+
+---
+
+### ۲٫۶ جریان شروع (Onboarding) و هدف‌گذاری — v1.4.1
+
+```
+انتخاب پروفایل
+   ↓  (سن دقیق وارد می‌شود)
+createDefaultState(id, name, avatar, ageNum)   →  ageGroup خودکار
+   ↓  startAssessment()
+ارزیابی اولیه (۵ دامنه × ۱ بازی)
+   ↓  showAssessmentResult()
+screen-assessment-result  →  دکمهٔ «ادامه → انتخاب هدف»
+   ↓  goToGoalSetting()
+screen-goal-setting  (۵ کارت دامنه، جملات طنز به تفکیک سن)
+   ↓  chooseGoal(domainKey)
+state.userGoal = domainKey  →  goToMenu()
+```
+
+**تعیین گروه سنی از سن** (`ageGroupFromAge` در `js/core/storage.js`):
+
+| سن | گروه |
+|---|---|
+| کمتر از ۱۲ | `child` |
+| ۱۲ تا ۱۸ | `teen` |
+| بیشتر از ۱۸ | `adult` |
+
+**`GOAL_MESSAGES`** در `js/core/config.js`: برای هر یک از ۵ دامنه دو جمله (`adult` / `child`). نوجوان از جملهٔ بزرگسال استفاده می‌کند (`getGoalMessage(domainKey, ageGroup)`).
+
+**نشانگر هدف** (`#dash-goal` در هدر داشبورد، `renderGoalChip()`): اگر `state.userGoal` ست باشد پیام هدف + دکمهٔ ویرایش؛ در غیر این صورت دعوت «انتخاب» — تا کاربر در بن‌بست نماند.
+
+> ⚠️ **کارت ارزیابی از داشبورد حذف شده است.** `startAssessment()` فقط از مسیر ثبت پروفایل صدا زده می‌شود، نه از منو.
+
 ---
 
 ## ۳. ساختار پوشه‌ها و فایل‌های کلیدی (File Structure)
@@ -340,8 +375,8 @@ brain-club/
     ├── core/    (۴)  baseline · clock · data · canvas
     ├── engine/  (۴)  controller · engine · hint · cleanup
     ├── games/   (۶)  stroop · river-canvas · wave71…74
-    ├── ui/      (۷)  design-system · home-redesign · theme · tutorial
-    │                 ui-fixes · ui-nav · ui-polish
+    ├── ui/      (۸)  design-system · home-redesign · theme · tutorial
+    │                 ui-fixes · ui-nav · ui-polish · onboarding
     └── build/   (۳)  build · static-first · perf121
 ```
 
@@ -501,7 +536,7 @@ CORE_ASSETS = [ ..., './dist/games/mygame.min.js' ];
 node test/run.js          # یا: npm test
 ```
 
-**۳۷۲ تست در ۲۴ فایل / ۵ دامنه — همه سبز.**
+**۳۹۷ تست در ۲۵ فایل / ۵ دامنه — همه سبز.**
 
 ### هارنس (`test/_harness.js`)
 یک `vm` context با stubهای DOM، `canvas.getContext('2d')`، `requestAnimationFrame`، `performance.now`، `IndexedDB` ساده و `localStorage`. توابع صادرشده:
@@ -599,13 +634,14 @@ npm run build      # = node build.js
 | ۸ | `matchMedia('(hover: hover)')` | tilt در هدلس بایند نمی‌شود | `if (ev.pointerType === 'touch') return;` |
 | ۹ | تغییر `CACHE_NAME` فراموش شود | کاربران کد قدیمی می‌بینند | نسخه در `sw.js` را در هر انتشار بالا ببرید |
 | ۱۰ | ایموجی روی صفحهٔ اول | LCP بد (۴٫۲s) | SVG inline + فونت سیستمی روی صفحهٔ اول |
+| ۱۱ | حذف کارت ارزیابی بدون مسیر جایگزین | کاربر هدفی انتخاب نمی‌کند و راهی برای انتخاب ندارد | نشانگر `#dash-goal` در حالت خالی، دعوت «انتخاب» نشان دهد |
 
 ### معیارهای کیفیت فعلی (v1.4.0)
 
 | معیار | وضعیت |
 |---|---|
-| تست | ۳۷۲ سبز / ۰ ناموفق |
-| Lighthouse Performance (mobile) | ۰٫۹۲–۰٫۹۶ |
+| تست | ۳۹۷ سبز / ۰ ناموفق |
+| Lighthouse Performance (mobile) | ۰٫۹۱–۰٫۹۹ |
 | Lighthouse Accessibility | **۱٫۰** |
 | Lighthouse PWA | **۱٫۰** |
 | LCP / CLS | ۱٫۳–۱٫۶s / ۰ |

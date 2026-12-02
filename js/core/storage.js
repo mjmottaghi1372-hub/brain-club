@@ -56,7 +56,40 @@ async function dbDelete(key) {
 }
 
 // ساخت یک پروفایل جدید بر اساس نقش (مامان، بابا و...)
-function createDefaultState(roleId, name = '', avatar = '👤', ageGroup = 'child') {
+// =====================================================
+// v1.4.1 — تعیین خودکار گروه سنی از سن دقیق
+//   < ۱۲        → child
+//   ۱۲ تا ۱۸    → teen
+//   > ۱۸        → adult
+// =====================================================
+const VALID_AGE_GROUPS = ['child', 'teen', 'adult'];
+
+function ageGroupFromAge(age) {
+    const n = parseInt(age, 10);
+    if (!isFinite(n) || n <= 0) return null;
+    if (n < 12) return 'child';
+    if (n <= 18) return 'teen';
+    return 'adult';
+}
+
+function isAgeGroup(v) {
+    return typeof v === 'string' && VALID_AGE_GROUPS.indexOf(v) !== -1;
+}
+
+function createDefaultState(roleId, name = '', avatar = '👤', ageOrGroup = 'child', exactAge = null) {
+    // سازگاری عقب‌رو: پارامتر چهارم می‌تواند 'child'|'teen'|'adult' یا یک سن عددی باشد
+    let ageGroup;
+    let age = null;
+
+    if (isAgeGroup(ageOrGroup)) {
+        ageGroup = ageOrGroup;
+        age = (exactAge !== null && isFinite(parseInt(exactAge, 10))) ? parseInt(exactAge, 10) : null;
+    } else {
+        const parsed = parseInt(ageOrGroup, 10);
+        age = isFinite(parsed) ? parsed : null;
+        ageGroup = ageGroupFromAge(parsed) || 'child';
+    }
+
     const games = {};
     for (const key of GAME_KEYS) {
         games[key] = {
@@ -72,7 +105,9 @@ function createDefaultState(roleId, name = '', avatar = '👤', ageGroup = 'chil
         profileId: roleId,
         profileName: name,
         avatar: avatar,
-        ageGroup: ageGroup, // 👈 گروه سنی جدید
+        ageGroup: ageGroup,      // از سن محاسبه می‌شود (v1.4.1)
+        age: age,                // سن دقیق (اختیاری)
+        userGoal: null,          // دامنهٔ هدف انتخاب‌شده (v1.4.1)
         version: 3,
         totalScore: 0,
         dailyScore: 0,      // 👈 امتیاز روزانه جدید

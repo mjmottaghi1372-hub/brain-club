@@ -26,6 +26,42 @@ const DOMAINS = {
     problem_solving:  { name: 'حل مسئله',    icon: 'puzzle',     color: '#e74c3c', bgColor: '#fdeded' }
 };
 
+// =====================================================
+// GOAL_MESSAGES (v1.4.1) — جملات طنز هدف‌گذاری به تفکیک سن
+//   کلید = کلید دامنه در DOMAINS · مقدار = { adult, child }
+// =====================================================
+const GOAL_MESSAGES = {
+    working_memory: {
+        adult: 'دیگه اسم همکار جدیدم رو یادم نره!',
+        child: 'دیگه وسایلم رو تو مدرسه جا نذارم!'
+    },
+    attention: {
+        adult: 'وقتی دارم با گوشی کار می کنم غذا نسوزه!',
+        child: 'به جای بطری آب، جورابامو تو یخچال نذارم!'
+    },
+    processing_speed: {
+        adult: 'جواب حرفی که زد رو همون موقع بدم نه اینکه ۳ ساعت بعد تو حموم به ذهنم برسه!',
+        child: 'لیوانی که از دستم می‌افته رو مثل مرد عنکبوتی قبل از خوردن به زمین بگیرم!'
+    },
+    flexibility: {
+        adult: 'وقتی یه مشکلی پیش میاد، یهو قفل نکنم!',
+        child: 'وقتی بازی‌مون وسطش خراب می‌شه، بتونم بازی جدید شروع کنم!'
+    },
+    problem_solving: {
+        adult: 'چمدونم رو جوری ببندم که برای بستنش مجبور نشم روش بشینم!',
+        child: 'وقتی هم می‌خوام مشق بنویسم هم کارتون ببینم یه راهی براش پیدا کنم!'
+    }
+};
+
+// نوجوان از جملهٔ بزرگسال استفاده می‌کند (لحن نزدیک‌تر)
+function getGoalMessage(domainKey, ageGroup) {
+    const entry = GOAL_MESSAGES[domainKey];
+    if (!entry) return '';
+    return ageGroup === 'child' ? entry.child : entry.adult;
+}
+
+
+
 const GAME_META = {
     stroop_junior:   { name: 'روز و شب',         icon: 'sun',       screen: 'screen-stroop-junior',   prefix: 'sj',  domain: 'flexibility',      desc: 'سرکوب پاسخ خودکار و تغییر سریع قوانین',       needsText: false },
     stroop_senior:   { name: 'رنگ یا کلمه؟',     icon: 'palette',   screen: 'screen-stroop-senior',   prefix: 'ss',  domain: 'attention',        desc: 'تمرکز روی محرک هدف و نادیده گرفتن حواس‌پرتی',   needsText: true  },
