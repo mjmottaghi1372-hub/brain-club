@@ -16,7 +16,7 @@ const LOAD_ORDER = ['config.js', 'storage.js', 'state.js', 'core.js'];
 
 // ساختار جدید: js/core (هسته/وضعیت/ذخیره)، js/ui (نما/ناوبری/افکت)، js/games (مینی‌گیم‌ها)
 // نام کوتاه (مثل 'clock.js') در همه این پوشه‌ها جست‌وجو می‌شود.
-const SEARCH_DIRS = ['', 'js/core', 'js/ui', 'js/games', 'js'];
+const SEARCH_DIRS = ['', 'js/core', 'js/ui', 'js/games', 'js/assessment', 'js'];
 
 function resolveFile(name) {
     const base = path.basename(name);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neuron-club-v16';
+const CACHE_NAME = 'neuron-club-v17';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,10 @@ const CORE_ASSETS = [
   './lib/fonts/Vazirmatn.woff2',
   './dist/extra.min.css',
   './dist/app.min.js',
+  './dist/assessment/corsi.min.js',
+  './dist/assessment/simple-rt.min.js',
+  './dist/assessment/n-back.min.js',
+  './dist/assessment/day-night-stroop.min.js',
     './dist/games/stroop.min.js',
   './dist/games/numhunt.min.js',
   './dist/games/wordhunt.min.js',

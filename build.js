@@ -21,6 +21,7 @@ function fmt(n) { return (n / 1024).toFixed(1) + 'KB'; }
 function ensureDist() {
     fs.mkdirSync(DIST, { recursive: true });
     fs.mkdirSync(path.join(DIST, 'games'), { recursive: true });
+    fs.mkdirSync(path.join(DIST, 'assessment'), { recursive: true });
 }
 
 async function minifyJsTo(srcFile, destFile) {
@@ -52,7 +53,8 @@ const LAZY_SECTIONS = [
     'Interactive Tutorial (تغییر ۲)',
     'Parent Report Boxes',
     'Family Leaderboard',
-    'ShapeHunt Dense Grid (Phase 3)'
+    'ShapeHunt Dense Grid (Phase 3)',
+    'Assessment Screens (v1.4.2)'
 ];
 
 function splitCss(cssText) {
@@ -93,6 +95,7 @@ const BUNDLE_ORDER = [
     'core/config', 'core/storage', 'core/state',
     'core/clock', 'core/canvas-renderer', 'core/core',
     'core/game-controller', 'core/engine',
+    'assessment/assessment-engine',
     'ui/navigation', 'ui/icons', 'ui/avatars', 'ui/ui-home', 'ui/ui-fx',
     'app'
 ];
@@ -136,6 +139,13 @@ async function buildBundle() {
     for (const file of walkJs(path.join(ROOT, 'js', 'games'), [])) {
         const name = path.basename(file, '.js');
         await minifyJsTo(file, path.join(DIST, 'games', name + '.min.js'));
+    }
+
+    // ---- بازی‌های ارزیابی (تنبل؛ موتور در باندل است) ----
+    for (const file of walkJs(path.join(ROOT, 'js', 'assessment'), [])) {
+        if (path.basename(file) === 'assessment-engine.js') continue;
+        const name = path.basename(file, '.js');
+        await minifyJsTo(file, path.join(DIST, 'assessment', name + '.min.js'));
     }
 
     // ---- تیوتوریال (تنبل، مستقل از باندل) ----

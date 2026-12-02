@@ -60,6 +60,31 @@ function getGoalMessage(domainKey, ageGroup) {
     return ageGroup === 'child' ? entry.child : entry.adult;
 }
 
+// =====================================================
+// ASSESSMENT (v1.4.2) — متادیتا و سبد سنی ارزیابی
+//   مستقل از GAME_META: بازی‌های ارزیابی در GAME_KEYS نیستند
+//   و از GameController/DDA عبور نمی‌کنند.
+// =====================================================
+const ASSESSMENT_META = {
+    'corsi':            { name: 'توالی بلوک‌ها', icon: 'grid-3x3', domain: 'working_memory',   file: 'corsi',            practice: 2, rounds: 8  },
+    'day-night-stroop': { name: 'روز و شب',      icon: 'sun',      domain: 'attention',        file: 'day-night-stroop', practice: 3, rounds: 12 },
+    'srt':              { name: 'واکنش سریع',     icon: 'zap',      domain: 'processing_speed', file: 'simple-rt',        practice: 3, rounds: 12 },
+    'n-back':           { name: 'حافظهٔ پویا',   icon: 'layers',   domain: 'working_memory',   file: 'n-back',           practice: 6, rounds: 24 }
+};
+
+// سبد ارزیابی هر گروه سنی — ترتیب آرایه = ترتیب اجرا
+const ASSESSMENT_BATTERY = {
+    child: ['corsi', 'day-night-stroop'],
+    teen:  ['corsi', 'srt'],
+    adult: ['srt', 'n-back']
+};
+
+function getAssessmentBattery(ageGroup) {
+    return (ASSESSMENT_BATTERY[ageGroup] || ASSESSMENT_BATTERY.child).slice();
+}
+
+
+
 
 
 const GAME_META = {

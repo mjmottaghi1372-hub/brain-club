@@ -22,6 +22,33 @@ const GAME_FILE_MAP = {
 };
 const _gameScriptPromises = {};
 
+// ============ بارگذاری تنبل بازی‌های ارزیابی (v1.4.2) ============
+function loadAssessmentScript(key) {
+    if (typeof ASSESSMENT_META === 'undefined') return Promise.resolve(false);
+    const meta = ASSESSMENT_META[key];
+    if (!meta) return Promise.resolve(false);
+    if (typeof AssessmentEngine !== 'undefined' && AssessmentEngine.registry.has(key)) {
+        return Promise.resolve(true);
+    }
+    const cacheKey = 'asm_' + key;
+    if (_gameScriptPromises[cacheKey]) return _gameScriptPromises[cacheKey];
+
+    const load = (src) => new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.async = true;
+        el.onload = () => resolve(true);
+        el.onerror = () => reject(new Error('load failed: ' + src));
+        (document.head || document.body).appendChild(el);
+    });
+
+    _gameScriptPromises[cacheKey] = load('dist/assessment/' + meta.file + '.min.js')
+        .catch(() => load('js/assessment/' + meta.file + '.js'))
+        .catch((e) => { delete _gameScriptPromises[cacheKey]; throw e; });
+
+    return _gameScriptPromises[cacheKey];
+}
+
 function loadGameScript(gameKey) {
     if (typeof GAME_STARTERS !== 'undefined' && GAME_STARTERS[gameKey]) return Promise.resolve(true);
     const file = GAME_FILE_MAP[gameKey];
@@ -633,25 +660,8 @@ function displayResult(gameName, key, startLvl, currentLvl, peakLevel, badgeLeve
     if (heartsEl) heartsEl.innerHTML = '';
 
     // عملیات بعدی
-    if (window.isInAssessment) {
-        const maxBenchmark = threshold * 2.5; 
-        const scorePct = Math.min(100, (finalScore / maxBenchmark) * 100);
-        state.cognitiveProfile[meta.domain] = Math.round(scorePct); 
-        state.currentAssessmentIndex++;
-        
-        if (state.currentAssessmentIndex < state.currentAssessmentQueue.length) {
-            const nextKey = state.currentAssessmentQueue[state.currentAssessmentIndex];
-            _nextAction = { html: '<i data-lucide="play"></i><span>مرحله بعدی ارزیابی</span>', action: 'assessment_next', targetGame: nextKey };
-            document.getElementById('sr-title').innerText = 'مرحله ارزیابی ثبت شد';
-        } else {
-            window.isInAssessment = false;
-            state.assessmentCompleted = true;
-            saveState();
-            _nextAction = { html: '<i data-lucide="check-circle"></i><span>مشاهده پروفایل</span>', action: 'assessment_done' };
-            document.getElementById('sr-title').innerText = '🎉 ارزیابی کامل شد!';
-            showConfetti();
-        }
-    } else if (window.isInDailyWorkout) {
+    // v1.4.2: ارزیابی دیگر از GameController عبور نمی‌کند (AssessmentEngine)
+    if (window.isInDailyWorkout) {
         const dw = state.dailyWorkout;
         if (dw) {
             const indexInWorkout = dw.games.indexOf(key);
@@ -808,10 +818,6 @@ function handleNextGame() {
                 { text: 'برو به منو', class: 'secondary', action: () => { closeModal(); goToMenu(); } }
             ]
         );
-    } else if (action.action === 'assessment_next') {
-        startGame(action.targetGame);
-    } else if (action.action === 'assessment_done') {
-        showAssessmentResult();
     } else {
         window.isInDailyWorkout = false;
         window.isInAssessment = false;

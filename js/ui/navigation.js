@@ -168,7 +168,7 @@ function showAddProfileModal(roleId = null) {
 
     showModal(modalTitle, modalText, [
         { 
-            text: 'ثبت و شروع بازی', 
+            text: 'ثبت و شروع ارزیابی', 
             class: 'primary', 
             action: () => {
                 const nameInput = document.getElementById('new-profile-name').value.trim();
@@ -401,7 +401,21 @@ function abortAssessment() {
         }
         state._savedLevelsForAssessment = null;
     }
-    state.currentAssessmentIndex = 0;
+
+    // v1.4.2: خروج = «ناتمام»، نه صفر کردن پیشرفت.
+    // ایندکس و نمرهٔ دامنه‌های قبلی حفظ می‌شوند تا بار بعد ادامه دهد.
+    if (!state.assessmentCompleted) {
+        state.assessmentStatus = 'in_progress';
+        state.assessmentProgress = Object.assign({}, state.assessmentProgress, {
+            pausedAt: Date.now(),
+            pausedAtIndex: state.currentAssessmentIndex
+        });
+    }
+
+    if (typeof AssessmentEngine !== 'undefined') {
+        try { AssessmentEngine.abort(); } catch (e) {}
+    }
+    window.__assessmentEngine = null;
     saveState();
 }
 
@@ -1188,49 +1202,206 @@ function goalLabel() {
 }
 
 function startAssessment() {
-    if (state.assessmentCompleted) {
-        showAssessmentResult();
-        return;
-    }
+    if (state.assessmentCompleted) { showAssessmentResult(); return; }
+
+    // v1.4.2: اگر ارزیابی نیمه‌کاره مانده، از همان ایندکس ادامه بده
+    const resuming = state.assessmentStatus === 'in_progress'
+        && Array.isArray(state.currentAssessmentQueue)
+        && state.currentAssessmentQueue.length > 0
+        && state.currentAssessmentIndex < state.currentAssessmentQueue.length;
 
     playSound('click');
     window.isInAssessment = true;
     window.isInDailyWorkout = false;
+    window.forceAssessmentLevel1 = false;
+    state.assessmentStatus = 'in_progress';
 
-    const availableDomains = Object.keys(DOMAINS);
-    const assessmentGames = [];
-    const selectedDomains = [];
+    if (!resuming) {
+        const battery = (typeof getAssessmentBattery === 'function')
+            ? getAssessmentBattery(state.ageGroup) : [];
+        if (!battery.length) { showAssessmentResult(); return; }
 
-    availableDomains.forEach(domain => {
-        let domainGames = GAME_KEYS.filter(k => GAME_META[k].domain === domain);
-        if (state.readFreeMode) {
-            domainGames = domainGames.filter(k => !GAME_META[k].needsText);
+        state.currentAssessmentQueue = battery.slice();
+        state.currentAssessmentIndex = 0;
+        state.assessmentDomains = battery.map(function (k) {
+            return ASSESSMENT_META[k] ? ASSESSMENT_META[k].domain : null;
+        });
+        state.cognitiveProfile = {
+            working_memory: null, attention: null,
+            processing_speed: null, flexibility: null,
+            problem_solving: null
+        };
+        state.assessmentData = { rawTrials: [], scores: {} };
+        state._savedLevelsForAssessment = null;   // دیگر سطح بازی‌ها دست‌کاری نمی‌شود
+        state.assessmentProgress = { startedAt: Date.now(), pausedAt: null, pausedAtIndex: 0 };
+    }
+
+    saveState();
+    startAssessmentGame(state.currentAssessmentQueue[state.currentAssessmentIndex]);
+}
+
+// ==========================================
+// ASSESSMENT FLOW (v1.4.2)
+// ==========================================
+
+// اجرای یک بازی ارزیابی از روی رجیستری موتور
+function startAssessmentGame(key) {
+    // v1.4.2: CSS صفحه‌های ارزیابی تنبل است (خارج از مسیر رندر اولیه)
+    if (typeof loadExtraCss === 'function') loadExtraCss();
+
+    const meta = ASSESSMENT_META[key];
+    if (!meta) { completeAssessmentStep(true); return; }
+
+    const boot = () => {
+        const engineApi = (typeof AssessmentEngine !== 'undefined') ? AssessmentEngine : null;
+        const game = engineApi && engineApi.registry.get(key);
+        if (!game) {
+            console.error('assessment game missing:', key);
+            completeAssessmentStep(true);
+            return;
         }
-        if (domainGames.length > 0) {
-            domainGames.sort((a, b) => getLevel(a) - getLevel(b));
-            assessmentGames.push(domainGames[0]);
-            selectedDomains.push(domain);
-        }
-    });
-
-    state.cognitiveProfile = {
-        working_memory: null, attention: null,
-        processing_speed: null, flexibility: null,
-        problem_solving: null
+        showScreen('screen-assessment');
+        setAssessmentHeader(key);
+        runAssessmentSession(game, key);
     };
 
-    state.assessmentDomains = selectedDomains;
-    state.currentAssessmentQueue = assessmentGames;
-    state.currentAssessmentIndex = 0;
+    if (typeof AssessmentEngine !== 'undefined' && AssessmentEngine.registry.has(key)) {
+        boot();
+        return;
+    }
 
-    state._savedLevelsForAssessment = {};
-    assessmentGames.forEach(key => {
-        state._savedLevelsForAssessment[key] = state.games[key].level;
-        state.games[key].level = 3;
+    loadAssessmentScript(key).then(boot).catch((e) => {
+        console.error('assessment load failed:', key, e);
+        completeAssessmentStep(true);
+    });
+}
+
+function setAssessmentHeader(key) {
+    const meta = ASSESSMENT_META[key];
+    const idx = state.currentAssessmentIndex;
+    const total = state.currentAssessmentQueue.length;
+    const t = document.getElementById('asm-title');
+    if (t && meta) t.innerText = meta.name;
+    const pr = document.getElementById('asm-progress');
+    if (pr) pr.innerText = toFa(idx + 1) + ' از ' + toFa(total);
+}
+
+function runAssessmentSession(game, key) {
+    const box = document.getElementById('asm-instructions');
+    const stage = document.getElementById('asm-stage');
+    const fb = document.getElementById('asm-feedback');
+    if (stage) stage.innerHTML = '';
+    if (fb) { fb.innerText = ''; fb.className = 'asm-feedback'; }
+    if (box) {
+        box.hidden = false;
+        box.innerHTML = '<div class="asm-instr-card">' +
+            (typeof game.instructionsHtml === 'function' ? game.instructionsHtml() : '') +
+            '<button class="asm-start-btn" type="button" onclick="window.__asmStartPractice()">شروع تمرین</button>' +
+            '</div>';
+    }
+
+    const engineApi = AssessmentEngine.create({
+        game: game,
+        deps: {
+            onTrial: function (trial, isPractice) {
+                if (!isPractice || !fb) return;   // بازخورد فقط در تمرین
+                fb.innerText = trial.correct ? '✅ درست' : '❌ دوباره دقت کن';
+                fb.className = 'asm-feedback ' + (trial.correct ? 'ok' : 'bad');
+                // پیام UI با تایمر مستقل (نه clock) — دام ۱ در PROJECT_MEMORY
+                setTimeout(function () {
+                    if (fb) { fb.innerText = ''; fb.className = 'asm-feedback'; }
+                }, 900);
+            },
+            onPhase: function (phase) { renderAssessmentPhase(phase, game, box); },
+            onEnd: function (res) { finishAssessmentGame(key, res.scores); }
+        }
     });
 
-    window.forceAssessmentLevel1 = true;
-    startGame(assessmentGames[0]);
+    window.__assessmentEngine = engineApi;
+    engineApi.start();
+}
+
+function renderAssessmentPhase(phase, game, box) {
+    if (phase === 'ready') {
+        if (!box) return;
+        box.hidden = false;
+        box.innerHTML = '<div class="asm-instr-card">' +
+            '<h2>تمرین تمام شد</h2>' +
+            '<p>حالا آزمون اصلی شروع می‌شود. این بار بازخوردی نمایش داده نمی‌شود.</p>' +
+            '<button class="asm-start-btn" type="button" onclick="window.__asmStartTest()">شروع آزمون</button>' +
+            '</div>';
+        return;
+    }
+    if (phase === 'practice' || phase === 'test') {
+        if (box) box.hidden = true;
+    }
+}
+
+window.__asmStartPractice = function () {
+    const e = window.__assessmentEngine;
+    if (!e) return;
+    const box = document.getElementById('asm-instructions');
+    if (box) box.hidden = true;
+    playSound('click');
+    e.beginPractice();
+};
+
+window.__asmStartTest = function () {
+    const e = window.__assessmentEngine;
+    if (!e) return;
+    const box = document.getElementById('asm-instructions');
+    if (box) box.hidden = true;
+    playSound('click');
+    e.beginTest();
+};
+
+// پایان یک بازی ارزیابی → دامنه و مرحلهٔ بعد
+function finishAssessmentGame(key, scores) {
+    const meta = ASSESSMENT_META[key];
+    if (meta) state.cognitiveProfile[meta.domain] = scoreToPercent(key, scores);
+    state.currentAssessmentIndex++;
+    saveState();
+    completeAssessmentStep(false);
+}
+
+function completeAssessmentStep(failed) {
+    window.__assessmentEngine = null;
+    if (typeof clock !== 'undefined') clock.clearAll();
+
+    if (!failed && state.currentAssessmentIndex < state.currentAssessmentQueue.length) {
+        startAssessmentGame(state.currentAssessmentQueue[state.currentAssessmentIndex]);
+        return;
+    }
+
+    window.isInAssessment = false;
+    state.assessmentCompleted = true;
+    state.assessmentStatus = 'completed';
+    state.assessmentProgress = null;
+    saveState();
+    showAssessmentResult();
+}
+
+// نگاشت نمرهٔ خام هر بازی → درصد ۰..۱۰۰ برای رادار
+function scoreToPercent(key, sc) {
+    if (!sc) return 0;
+    const clamp = function (v) { return Math.max(0, Math.min(100, v)); };
+
+    if (key === 'corsi') {
+        return clamp(((sc.corsi_span_max || 0) / 9) * 100);
+    }
+    if (key === 'srt') {
+        const rt = sc.srt_median_rt || 900;
+        return clamp(((1200 - rt) / 900) * 100);
+    }
+    if (key === 'n-back') {
+        return clamp(((sc.nback_dprime || 0) / 4) * 100);
+    }
+    if (key === 'day-night-stroop') {
+        const acc = (sc.dn_accuracy || 0) * 100;
+        const speedBonus = sc.dn_median_rt ? Math.max(0, (2000 - sc.dn_median_rt) / 2000) * 15 : 0;
+        return clamp(acc * 0.85 + speedBonus);
+    }
+    return 0;
 }
 
 function showAssessmentResult() {

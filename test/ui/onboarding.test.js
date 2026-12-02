@@ -138,7 +138,8 @@ suite('۱٫۴٫۱ — مسیر پس از ثبت پروفایل', () => {
     test('کارت ارزیابی از داشبورد حذف شده', () => {
         ok(!html().includes('id="assessment-card"'), 'HTML حذف شد');
         ok(!nav().includes('renderAssessmentCard'), 'تابع حذف شد');
-        ok(!nav().includes('شروع ارزیابی'), 'دکمهٔ ارزیابی در منو نیست');
+        ok(!nav().includes("onclick=\"startAssessment()\""), 'دکمهٔ ارزیابی در منو نیست');
+        ok(nav().includes('ثبت و شروع ارزیابی'), 'متن دکمهٔ ثبت');
     });
 });
 

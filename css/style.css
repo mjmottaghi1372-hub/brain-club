@@ -3327,3 +3327,362 @@ body { padding-bottom: 92px; }
 
 .dash-goal-cta:hover { filter: brightness(1.06); }
 .dash-goal-cta:active { transform: scale(.95); }
+
+/* ============ Assessment Screens (v1.4.2) ============ */
+
+.asm-progress {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--color-primary-text);
+    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    font-variant-numeric: tabular-nums;
+}
+
+.asm-shell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-height: 340px;
+}
+
+/* ---------- کارت دستورالعمل ---------- */
+.asm-instructions[hidden] { display: none; }
+
+.asm-instr-card {
+    background: rgba(255, 255, 255, .82);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: var(--space-lg) var(--space-md);
+    text-align: right;
+    animation: asmIn 360ms var(--ease-out) backwards;
+}
+
+@keyframes asmIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.asm-instr-card h2 {
+    margin: 0 0 var(--space-sm);
+    font-size: var(--font-lg);
+    font-weight: 900;
+    color: var(--color-primary-text);
+}
+
+.asm-instr-card p {
+    margin: 0 0 10px;
+    font-size: var(--font-sm);
+    line-height: 1.75;
+    color: var(--color-text);
+}
+
+.asm-instr-card em { font-style: normal; color: var(--color-primary-text); font-weight: 800; }
+
+.asm-instr-card p.asm-hint {
+    font-size: var(--font-xs);
+    color: var(--color-text-muted);
+    background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+}
+
+.asm-start-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 48px;
+    height: 48px;
+    margin-top: var(--space-md);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: linear-gradient(135deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 70%, #000));
+    color: #fff;
+    font-family: inherit;
+    font-size: var(--font-sm);
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-fast) ease;
+}
+.asm-start-btn:hover { filter: brightness(1.06); }
+.asm-start-btn:active { transform: scale(.97); }
+
+/* ---------- ناحیهٔ بازی ---------- */
+.asm-stage {
+    position: relative;
+    padding: var(--space-sm) 0;
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, .58);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 14%, transparent);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    flex: 1 1 auto;
+}
+
+.asm-feedback {
+    min-height: 24px;
+    text-align: center;
+    font-size: var(--font-sm);
+    font-weight: 900;
+    transition: color var(--dur-fast) ease;
+}
+.asm-feedback.ok { color: #00875f; }
+.asm-feedback.bad { color: #c0392b; }
+
+/* =====================================================
+   CORSI — ۹ بلوک
+   ===================================================== */
+.asm-corsi-hint {
+    position: absolute;
+    top: 8px;
+    inset-inline: 0;
+    text-align: center;
+    font-size: var(--font-xs);
+    font-weight: 800;
+    color: var(--color-text-muted);
+    z-index: 2;
+    pointer-events: none;
+}
+
+.asm-corsi-grid {
+    position: relative;
+    width: min(100%, 300px);
+    aspect-ratio: 1 / 1;
+    margin: 22px auto 0;
+}
+
+.asm-corsi-block {
+    position: absolute;
+    width: 22%;
+    aspect-ratio: 1 / 1;
+    border: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, .9);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    padding: 0;
+    transition: background 90ms ease, transform 90ms ease, box-shadow 90ms ease, border-color 90ms ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.asm-corsi-block.is-on {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--color-primary) 70%, transparent);
+    transform: scale(1.06);
+}
+
+.asm-corsi-block.is-picked {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    transform: scale(.94);
+}
+
+.asm-corsi-block:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* =====================================================
+   SRT — ضربدر + نقطه
+   ===================================================== */
+.asm-srt-wrap {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.asm-srt-cross {
+    font-size: 46px;
+    font-weight: 300;
+    color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+    line-height: 1;
+    transition: opacity 120ms ease;
+}
+
+.asm-srt-dot {
+    position: absolute;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, var(--color-primary) 65%);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 45%, transparent);
+    transition: width 90ms var(--ease-out), height 90ms var(--ease-out);
+    pointer-events: none;
+}
+
+.asm-srt-dot.is-on {
+    width: 92px;
+    height: 92px;
+    box-shadow: 0 0 26px color-mix(in srgb, var(--color-primary) 65%, transparent);
+}
+
+.asm-srt-dot.is-hit { transform: scale(1.25); }
+
+.asm-srt-hint {
+    position: absolute;
+    bottom: 12px;
+    inset-inline: 0;
+    text-align: center;
+    font-size: var(--font-xs);
+    font-weight: 800;
+    color: var(--color-text-muted);
+}
+
+/* =====================================================
+   N-BACK — کارت محرک + دکمهٔ تطابق
+   ===================================================== */
+.asm-nb-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-md);
+    width: 100%;
+    padding: var(--space-md);
+}
+
+.asm-nb-card {
+    width: 128px;
+    height: 128px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    border: 2px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+    background: rgba(255, 255, 255, .95);
+    box-shadow: var(--shadow-md);
+    transition: opacity 90ms ease, transform 90ms ease, background 90ms ease;
+}
+
+.asm-nb-card[data-on="0"] {
+    opacity: .12;
+    transform: scale(.96);
+    background: color-mix(in srgb, var(--color-primary) 6%, #fff);
+}
+
+.asm-nb-shape {
+    width: 76px;
+    height: 76px;
+    color: var(--color-primary);
+}
+
+.asm-match-btn {
+    min-width: 190px;
+    min-height: 52px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: linear-gradient(135deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 70%, #000));
+    color: #fff;
+    font-family: inherit;
+    font-size: var(--font-md);
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: var(--shadow-md);
+    transition: transform 90ms var(--ease-out), filter 90ms ease, opacity 90ms ease;
+}
+.asm-match-btn:active { transform: scale(.96); }
+.asm-match-btn.is-hit { opacity: .45; filter: grayscale(.4); }
+
+.asm-nb-meta {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* =====================================================
+   DAY-NIGHT STROOP — کارت + دو دکمه
+   ===================================================== */
+.asm-dn-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-md);
+    width: 100%;
+    padding: var(--space-md);
+}
+
+.asm-dn-card {
+    width: 150px;
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(160deg, #2d3436, #1e272e);
+    border: 3px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+    box-shadow: var(--shadow-lg);
+    animation: asmCardIn 220ms var(--ease-pop) both;
+}
+
+@keyframes asmCardIn {
+    from { opacity: 0; transform: scale(.86); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.asm-dn-icon { width: 100px; height: 100px; }
+
+.asm-dn-answers {
+    display: flex;
+    gap: var(--space-sm);
+    width: 100%;
+    max-width: 320px;
+}
+
+.asm-dn-btn {
+    flex: 1 1 0;
+    min-height: 56px;
+    border: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, .95);
+    color: var(--color-primary-text);
+    font-family: inherit;
+    font-size: var(--font-md);
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: transform 90ms var(--ease-out), background 90ms ease, border-color 90ms ease;
+}
+.asm-dn-btn:active { transform: scale(.96); }
+.asm-dn-btn.is-hit {
+    background: #00b894;
+    border-color: #00b894;
+    color: #fff;
+}
+.asm-dn-btn.is-miss {
+    background: #e74c3c;
+    border-color: #e74c3c;
+    color: #fff;
+}
+
+/* ---------- ریسپانسیو ---------- */
+@media (max-width: 380px) {
+    .asm-nb-card { width: 108px; height: 108px; }
+    .asm-nb-shape { width: 62px; height: 62px; }
+    .asm-dn-card { width: 128px; height: 128px; }
+    .asm-dn-icon { width: 84px; height: 84px; }
+    .asm-corsi-grid { width: min(100%, 262px); }
+    .asm-srt-wrap { height: 260px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .asm-instr-card, .asm-dn-card { animation: none; }
+    .asm-nb-card, .asm-srt-dot, .asm-corsi-block { transition: none; }
+    .asm-start-btn:active, .asm-match-btn:active, .asm-dn-btn:active { transform: none; }
+}

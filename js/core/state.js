@@ -54,6 +54,18 @@ async function initState() {
     if (state.currentAssessmentQueue === undefined) state.currentAssessmentQueue = [];
     if (state.assessmentDomains === undefined) state.assessmentDomains = [];
     if (state._savedLevelsForAssessment === undefined) state._savedLevelsForAssessment = null;
+    // v1.4.2 — فیلدهای ارزیابی علمی (مهاجرت درجا برای پروفایل‌های قدیمی)
+    if (state.assessmentStatus === undefined) {
+        state.assessmentStatus = state.assessmentCompleted ? 'completed' : 'not_started';
+    }
+    if (state.assessmentProgress === undefined) state.assessmentProgress = null;
+    if (!state.assessmentData || typeof state.assessmentData !== 'object') {
+        state.assessmentData = { rawTrials: [], scores: {} };
+    }
+    if (!Array.isArray(state.assessmentData.rawTrials)) state.assessmentData.rawTrials = [];
+    if (!state.assessmentData.scores || typeof state.assessmentData.scores !== 'object') {
+        state.assessmentData.scores = {};
+    }
     
     for (const key of GAME_KEYS) {
         if (!state.games[key]) {
@@ -83,6 +95,29 @@ async function initState() {
 
     // v1.1: داده‌های آماری (sessionLog + aggregates) با مهاجرت از gameHistory
     if (typeof ensureSessionData === 'function') ensureSessionData();
+}
+
+
+// =====================================================
+// ASSESSMENT DATA (v1.4.2) — تنها مسیر نوشتن دادهٔ ارزیابی
+//   تمرین (isPractice) هرگز ثبت نمی‌شود.
+// =====================================================
+function recordAssessmentTrial(trial) {
+    if (!state || !trial) return null;
+    if (trial.isPractice) return null;                 // ⛔ فیلتر practice
+    if (!state.assessmentData) state.assessmentData = { rawTrials: [], scores: {} };
+    if (!Array.isArray(state.assessmentData.rawTrials)) state.assessmentData.rawTrials = [];
+    state.assessmentData.rawTrials.push(trial);
+    return trial;
+}
+
+function recordAssessmentScore(gameKey, scores) {
+    if (!state) return null;
+    if (!state.assessmentData) state.assessmentData = { rawTrials: [], scores: {} };
+    if (!state.assessmentData.scores) state.assessmentData.scores = {};
+    state.assessmentData.scores[gameKey] = scores || {};
+    saveState();
+    return state.assessmentData.scores[gameKey];
 }
 
 function saveState() {

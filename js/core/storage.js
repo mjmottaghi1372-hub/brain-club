@@ -126,6 +126,12 @@ function createDefaultState(roleId, name = '', avatar = '👤', ageOrGroup = 'ch
         dailyWorkout: { date: null, games: [], completed: [] },
         cognitiveProfile: { working_memory: null, attention: null, processing_speed: null, flexibility: null, problem_solving: null },
         assessmentCompleted: false,
+        assessmentStatus: 'not_started',   // not_started | in_progress | completed
+        assessmentProgress: null,          // { startedAt, pausedAt, pausedAtIndex }
+        assessmentData: {                  // v1.4.2 — دادهٔ خام ارزیابی علمی
+            rawTrials: [],                 // فقط تریال‌های آزمون (بدون practice)
+            scores: {}                     // { [gameKey]: { ... } }
+        },
         currentAssessmentIndex: 0,
         currentAssessmentQueue: [],
         assessmentDomains: [],

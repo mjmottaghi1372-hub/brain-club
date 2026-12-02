@@ -2,7 +2,7 @@
 
 > **فایل حافظهٔ پروژه (Context File).**
 > هر توسعه‌دهنده یا هوش مصنوعی دیگری که روی این پروژه کار می‌کند، باید ابتدا این فایل را بخواند.
-> آخرین به‌روزرسانی: نسخه **۱٫۴٫۱** — ۳۹۷ تست سبز.
+> آخرین به‌روزرسانی: نسخه **۱٫۴٫۲** — ۴۶۸ تست سبز.
 
 ---
 
@@ -43,7 +43,7 @@
 | ذخیره‌سازی | **IndexedDB** (`brainClubDB` v1) | ۱۰۰٪ محلی — بدون بک‌اند، بدون شبکه |
 | آفلاین | **Service Worker** + `manifest.json` | کش `neuron-club-v16` |
 | بیلد | **terser** + **clean-css** (`build.js`) | اجرای دستی: `npm run build` |
-| تست | هارنس خانگی (`test/_harness.js`) | ۳۹۷ تست، اجرا با `node test/run.js` |
+| تست | هارنس خانگی (`test/_harness.js`) | ۴۶۸ تست، اجرا با `node test/run.js` |
 
 ### اصول معماری
 1. **بدون بک‌اند و بدون شبکه.** هیچ داده‌ای از دستگاه خارج نمی‌شود. تنها منبع خارجی، فونت Google Fonts است که best-effort کش می‌شود.
@@ -317,6 +317,111 @@ state.userGoal = domainKey  →  goToMenu()
 
 ---
 
+### ۲٫۷ موتور ارزیابی (Assessment Engine) — v1.4.2
+
+ارزیابی علمی **کاملاً جدا** از چرخهٔ تمرین است. بازی‌های ارزیابی در `GAME_KEYS` نیستند،
+از `GameController` عبور نمی‌کنند و دادهٔ خام تولید می‌کنند نه امتیاز.
+
+| | GameController (تمرین) | AssessmentEngine (ارزیابی) |
+|---|---|---|
+| DDA | ✅ | ❌ ثابت |
+| جان / hearts | ✅ | ❌ |
+| آستانه / سطح | ✅ | ❌ |
+| امتیاز | ✅ | ❌ (فقط دادهٔ خام) |
+| قرارداد بازی | ۴ تابع | ۲ تابع + ثبت دستی |
+| خروجی | امتیاز + سطح | `rawTrials[]` + `scores{}` |
+
+#### قرارداد بازیِ ارزیابی
+
+```js
+const game = {
+  key, domain, name,
+  practiceRounds: 3,        // تعداد کوشش تمرینی (ثبت نمی‌شود)
+  testRounds: 12,           // تعداد کوشش آزمون
+  instructionsHtml(),       // متن کامل قوانین (HTML فارسی)
+  buildRound(cfg, engine),  // دادهٔ خالص دور
+  renderRound(round, engine),
+  cleanup()                 // لغو تایمرها
+};
+AssessmentEngine.register(game);
+```
+
+موتور سه متد عمومی دارد: `buildRound` · `renderRound` · `recordTrial(rtMs, correct, errorType, extra)`.
+
+#### فازها
+
+```
+start() → instructions
+  ↓ «شروع تمرین»
+beginPractice() → practice  (practiceRounds کوشش)
+  ↓ خودکار
+phase = ready  →  «شروع آزمون»
+beginTest() → test  (testRounds کوشش)
+  ↓ خودکار
+end() → done  →  computeScores() → recordAssessmentScore() → onEnd
+```
+
+#### Practice Round — چرا و چگونه
+
+کوشش‌های تمرینی برای آشنایی با مکانیک‌اند و **نباید** در تحلیل علمی بیایند.
+فیلتر در دو لایه اعمال می‌شود (دفاع دوگانه):
+
+1. در `emitTrial` موتور: اگر `isPractice` باشد، `recordAssessmentTrial` صدا زده نمی‌شود.
+2. در `recordAssessmentTrial` (state.js): اگر `trial.isPractice` باشد، بی‌درنگ `null` برمی‌گردد.
+
+| بازی | تمرین | آزمون | سن | دامنه |
+|---|---|---|---|---|
+| Corsi | ۲ | ۸ | کودک | حافظهٔ کاری |
+| Day-Night Stroop | ۳ | ۱۲ | کودک | توجه |
+| SRT | ۳ | ۱۲ | بزرگسال | سرعت پردازش |
+| N-Back (2-back) | **۶** | **۲۴** | بزرگسال | حافظهٔ کاری |
+
+#### ثبت RT
+
+`deps.now()` پیش‌فرض `performance.now()` است و در تست تزریق می‌شود.
+بازی با `engine.markStimulusOnset()` لحظهٔ نمایش محرک را ثبت می‌کند و RT = 
+`engine.now() - engine.stimulusOnsetAt` است. مقدار با `Math.round(rt * 100) / 100` ذخیره می‌شود (دقت ۰٫۰۱ms).
+
+> ⏱ **N-Back با SOA کار می‌کند، نه پاسخ‌محور.** پاسخ کاربر در `pending` بافر می‌شود و در **پایان SOA** یک‌بار 
+> `recordTrial` صدا زده می‌شود. به همین دلیل موتور نیازی به تغییر نداشت.
+
+#### ذخیره‌سازی
+
+```js
+state.assessmentData = {
+  rawTrials: [ { gameKey, phase, trial, isPractice:false,
+                 rtMs, correct, errorType, ts, ...محرک } ],
+  scores: {
+    srt:              { srt_median_rt, srt_mean_rt, srt_sd_rt, srt_lapse_count, ... },
+    corsi:            { corsi_span_max, corsi_span_mean, corsi_correct, corsi_trials },
+    "n-back":         { nback_hits, nback_misses, nback_false_alarms, nback_dprime, ... },
+    "day-night-stroop": { dn_accuracy, dn_median_rt, dn_timeouts, dn_errors }
+  }
+};
+```
+
+#### سبد و جریان
+
+```js
+ASSESSMENT_BATTERY = {
+  child: ['corsi', 'day-night-stroop'],
+  teen:  ['corsi', 'srt'],
+  adult: ['srt', 'n-back']
+};
+```
+
+جریان: `startAssessment()` → سبد → `startAssessmentGame()` → `runAssessmentSession()` → `finishAssessmentGame()` → `completeAssessmentStep()` → `showAssessmentResult()`.
+
+**Pending:** خروج وسط ارزیابی در `abortAssessment()` وضعیت را `'in_progress'` می‌کند و `currentAssessmentIndex` را حفظ می‌کند؛ `startAssessment()` با تشخیص `resuming` از همان بازی ادامه می‌دهد.
+
+#### بارگذاری تنبل
+
+- `assessment-engine.js` در **باندل** است (کوچک و همیشه لازم).
+- چهار بازی از `dist/assessment/*.min.js` در لحظهٔ اجرا لود می‌شوند (loader: `loadAssessmentScript()` در engine.js).
+- CSS صفحه‌های ارزیابی در بخش **تنبل** (`dist/extra.min.css`) است و با `loadExtraCss()` بارگذاری می‌شود.
+
+---
+
 ## ۳. ساختار پوشه‌ها و فایل‌های کلیدی (File Structure)
 
 ```
@@ -345,6 +450,12 @@ brain-club/
 │   │   ├── game-controller.js ← چرخهٔ حیات بازی + DDA + تایمر + Toast سطح
 │   │   └── engine.js       ← loadGameScript (تنبل)، startGame، endSingleGame، requestReset،
 │   │                         captureSession، rebuildAggregates، GAME_FILE_MAP
+│   ├── assessment/        ← بازی‌های ارزیابی (تنبل) + موتور
+│   │   ├── assessment-engine.js ← در باندل: فازها، RT، نمرات، رجیستری
+│   │   ├── corsi.js            ← حافظهٔ کاری فضایی (کودک)
+│   │   ├── day-night-stroop.js ← کنترل بازدارنده (کودک)
+│   │   ├── simple-rt.js        ← سرعت پردازش (بزرگسال)
+│   │   └── n-back.js           ← حافظهٔ کاری ۲-back (بزرگسال)
 │   ├── ui/
 │   │   ├── navigation.js   ← showScreen، goToMenu، renderProfiles، renderLumosityGrid،
 │   │   │                     showStats/showAlbum/showFamilyLeaderboard، startDailyWorkout،
@@ -364,7 +475,8 @@ brain-club/
 │   ├── app.min.js          ← باندل هسته (~۱۴ ماژول)
 │   ├── extra.min.css       ← CSS تنبل (صفحات ثانویه و بازی‌ها)
 │   ├── tutorial.min.js
-│   └── games/*.min.js      ← ۱۰ مینی‌گیم
+│   ├── games/*.min.js      ← ۱۰ مینی‌گیم
+│   └── assessment/*.min.js ← ۴ بازی ارزیابی
 │
 ├── lib/
 │   └── fonts/Vazirmatn.woff2  ← تنها فونت استفاده‌شده
@@ -375,6 +487,7 @@ brain-club/
     ├── core/    (۴)  baseline · clock · data · canvas
     ├── engine/  (۴)  controller · engine · hint · cleanup
     ├── games/   (۶)  stroop · river-canvas · wave71…74
+    ├── assessment/ (۳) engine · games · battery
     ├── ui/      (۸)  design-system · home-redesign · theme · tutorial
     │                 ui-fixes · ui-nav · ui-polish · onboarding
     └── build/   (۳)  build · static-first · perf121
@@ -536,7 +649,7 @@ CORE_ASSETS = [ ..., './dist/games/mygame.min.js' ];
 node test/run.js          # یا: npm test
 ```
 
-**۳۹۷ تست در ۲۵ فایل / ۵ دامنه — همه سبز.**
+**۴۶۸ تست در ۲۹ فایل / ۶ دامنه — همه سبز.**
 
 ### هارنس (`test/_harness.js`)
 یک `vm` context با stubهای DOM، `canvas.getContext('2d')`، `requestAnimationFrame`، `performance.now`، `IndexedDB` ساده و `localStorage`. توابع صادرشده:
@@ -583,6 +696,7 @@ npm run build      # = node build.js
    ```js
    ['core/config','core/storage','core/state','core/clock','core/canvas-renderer',
     'core/core','core/game-controller','core/engine',
+     'assessment/assessment-engine',
     'ui/navigation','ui/icons','ui/avatars','ui/ui-home','ui/ui-fx','app']
    ```
    → `dist/app.min.js` (terser با `mangle: true`).
@@ -635,12 +749,15 @@ npm run build      # = node build.js
 | ۹ | تغییر `CACHE_NAME` فراموش شود | کاربران کد قدیمی می‌بینند | نسخه در `sw.js` را در هر انتشار بالا ببرید |
 | ۱۰ | ایموجی روی صفحهٔ اول | LCP بد (۴٫۲s) | SVG inline + فونت سیستمی روی صفحهٔ اول |
 | ۱۱ | حذف کارت ارزیابی بدون مسیر جایگزین | کاربر هدفی انتخاب نمی‌کند و راهی برای انتخاب ندارد | نشانگر `#dash-goal` در حالت خالی، دعوت «انتخاب» نشان دهد |
+| ۱۲ | حالت ماژول بازی ارزیابی بین دو نشست ریست نشود | کوشش دوم ارزیابی توالی نمی‌گیرد (محرک خالی) | در `buildRound` با `engineRef !== engine` یا `trialIndex === 0` حالت را ریست کنید |
+| ۱۳ | هدر CSS چندخطی برای تقسیم بیلد | بخش به CSS بحرانی می‌رود (افت Performance) | هدر تک‌خطی: `/* ============ Name ============ */` |
+| ۱۴ | فراموش‌کردن `loadExtraCss()` برای صفحه‌های تنبل | صفحه بدون استایل رندر می‌شود | در ورودی هر صفحهٔ تنبل صدا بزنید |
 
 ### معیارهای کیفیت فعلی (v1.4.0)
 
 | معیار | وضعیت |
 |---|---|
-| تست | ۳۹۷ سبز / ۰ ناموفق |
+| تست | ۴۶۸ سبز / ۰ ناموفق |
 | Lighthouse Performance (mobile) | ۰٫۹۱–۰٫۹۹ |
 | Lighthouse Accessibility | **۱٫۰** |
 | Lighthouse PWA | **۱٫۰** |

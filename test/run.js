@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const harness = require('./_harness');
 
-const GROUPS = ['core', 'engine', 'games', 'ui', 'build'];
+const GROUPS = ['core', 'engine', 'games', 'assessment', 'ui', 'build'];
 
 function collect(dir) {
     const out = [];

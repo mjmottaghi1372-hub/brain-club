@@ -149,7 +149,7 @@ suite('۱.۲.۱ — preload و کش', () => {
 
     test('sw.js نسخهٔ کش و فایل‌های جدید را دارد', () => {
         const sw = read('sw.js');
-        ok(sw.indexOf("CACHE_NAME = 'neuron-club-v16'") !== -1, 'v16');
+        ok(sw.indexOf("CACHE_NAME = 'neuron-club-v17'") !== -1, 'v17');
         ok(sw.indexOf("./dist/extra.min.css") !== -1, 'extra.min.css');
         ok(sw.indexOf("./dist/app.min.js") !== -1, 'bundle.min.js');
     });
