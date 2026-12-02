@@ -14,24 +14,24 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 suite('ارزیابی — سبد سنی', () => {
     const ctx = createContext({ ageGroup: 'child' });
 
-    test('سبد کودک: corsi + day-night-stroop', () => {
+    test('سبد کودک: corsi + day-night-stroop + flanker', () => {
         const r = run(ctx, 'getAssessmentBattery("child")');
-        eq(JSON.stringify(r), JSON.stringify(['corsi', 'day-night-stroop']), 'سبد کودک');
+        eq(JSON.stringify(r), JSON.stringify(['corsi', 'day-night-stroop', 'flanker']), 'سبد کودک');
     });
 
-    test('سبد بزرگسال: srt + n-back', () => {
+    test('سبد بزرگسال: srt + n-back + classic-stroop', () => {
         const r = run(ctx, 'getAssessmentBattery("adult")');
-        eq(JSON.stringify(r), JSON.stringify(['srt', 'n-back']), 'سبد بزرگسال');
+        eq(JSON.stringify(r), JSON.stringify(['srt', 'n-back', 'classic-stroop']), 'سبد بزرگسال');
     });
 
-    test('سبد نوجوان: corsi + srt', () => {
+    test('سبد نوجوان: corsi + srt + flanker', () => {
         const r = run(ctx, 'getAssessmentBattery("teen")');
-        eq(JSON.stringify(r), JSON.stringify(['corsi', 'srt']), 'سبد نوجوان');
+        eq(JSON.stringify(r), JSON.stringify(['corsi', 'srt', 'flanker']), 'سبد نوجوان');
     });
 
     test('گروه ناشناخته → سبد کودک', () => {
         const r = run(ctx, 'getAssessmentBattery("alien")');
-        eq(JSON.stringify(r), JSON.stringify(['corsi', 'day-night-stroop']), 'fallback');
+        eq(JSON.stringify(r), JSON.stringify(['corsi', 'day-night-stroop', 'flanker']), 'fallback');
     });
 
     test('getAssessmentBattery کپی می‌دهد (بدون تغییر منبع)', () => {
@@ -42,10 +42,10 @@ suite('ارزیابی — سبد سنی', () => {
                 return ASSESSMENT_BATTERY.child.length;
             })()
         `);
-        eq(r, 2, 'منبع دست‌نخورده');
+        eq(r, 3, 'منبع دست‌نخورده');
     });
 
-    test('همهٔ کلیدهای سبد در ASSESSMENT_META هستند', () => {
+    test('همهٔ کلیدهای سبد در ASSESSMENT_META هستند (۶ بازی)', () => {
         const r = run(ctx, `
             (() => {
                 const keys = new Set();
@@ -57,7 +57,7 @@ suite('ارزیابی — سبد سنی', () => {
             })()
         `);
         eq(r.missing.length, 0, 'بدون کلید گم‌شده');
-        eq(r.total, 4, '۴ بازی متمایز');
+        eq(r.total, 6, '۶ بازی متمایز');
     });
 
     test('هر متادیتا فایل و دامنه دارد', () => {
@@ -77,10 +77,10 @@ suite('ارزیابی — سبد سنی', () => {
 
 // =====================================================
 suite('ارزیابی — فایل‌های dist', () => {
-    test('چهار مینی‌فایل ارزیابی ساخته شده', () => {
+    test('شش مینی‌فایل ارزیابی ساخته شده', () => {
         const dir = path.join(ROOT, 'dist', 'assessment');
         ok(fs.existsSync(dir), 'پوشه');
-        for (const f of ['corsi.min.js', 'simple-rt.min.js', 'n-back.min.js', 'day-night-stroop.min.js']) {
+        for (const f of ['corsi.min.js', 'simple-rt.min.js', 'n-back.min.js', 'day-night-stroop.min.js', 'classic-stroop.min.js', 'flanker.min.js']) {
             ok(fs.existsSync(path.join(dir, f)), f);
         }
     });

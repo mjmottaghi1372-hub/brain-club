@@ -98,6 +98,6 @@ suite('۱٫۱ — هدف لمسی، بازخورد، دسترس‌پذیری', (
         const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
         ok(manifest.icons.some((i) => i.sizes === '192x192'), 'icon 192');
         const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-        ok(sw.indexOf("CACHE_NAME = 'neuron-club-v17'") !== -1, 'cache v17');
+        ok(sw.indexOf("CACHE_NAME = 'neuron-club-v18'") !== -1, 'cache v18');
     });
 });

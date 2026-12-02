@@ -131,6 +131,25 @@ const AssessmentEngine = (function () {
             };
         }
 
+        // استروپ و فلنکر: دقت + RT + اثر تداخل (تفاوت هم‌خوان و ناهم‌خوان)
+        if (gameKey === 'classic-stroop' || gameKey === 'flanker') {
+            const prefix = (gameKey === 'classic-stroop') ? 'st' : 'fl';
+            const con = t.filter((x) => x.isCongruent && x.correct && x.rtMs !== null).map((x) => x.rtMs);
+            const inc = t.filter((x) => !x.isCongruent && x.correct && x.rtMs !== null).map((x) => x.rtMs);
+            const conMed = _median(con);
+            const incMed = _median(inc);
+            const out = {};
+            out[prefix + '_correct'] = t.filter((x) => x.correct).length;
+            out[prefix + '_trials'] = t.length;
+            out[prefix + '_accuracy'] = t.length ? out[prefix + '_correct'] / t.length : null;
+            out[prefix + '_median_rt'] = _median(rts);
+            out[prefix + '_congruent_rt'] = conMed;
+            out[prefix + '_incongruent_rt'] = incMed;
+            out[prefix + '_interference_ms'] = (conMed !== null && incMed !== null) ? (incMed - conMed) : null;
+            out[prefix + '_timeouts'] = t.filter((x) => x.rtMs === null).length;
+            return out;
+        }
+
         if (gameKey === 'day-night-stroop') {
             const correct = t.filter((x) => x.correct).length;
             return {

@@ -227,3 +227,133 @@ suite('ارزیابی — Corsi و SRT', () => {
         ok(s.includes("'lapse'") && s.includes("'premature'"), 'نوع خطاها');
     });
 });
+
+// =====================================================
+suite('ارزیابی — استروپ کلاسیک و فلنکر (v1.4.3)', () => {
+    const { createContext, run } = require('../_harness');
+
+    function mkCtx(gameFile) {
+        const c = createContext({ ageGroup: 'adult', extraFiles: ['clock.js'] });
+        run(c, read('js/assessment/assessment-engine.js'));
+        // استیج ساختگی برای renderRound
+        run(c, 'document.getElementById = function (id) { return id === "asm-stage" ? { id: id, innerHTML: "" } : null; };');
+        run(c, read(gameFile));
+        return c;
+    }
+
+    const stroopCtx = mkCtx('js/assessment/classic-stroop.js');
+    const flankerCtx = mkCtx('js/assessment/flanker.js');
+
+    // ---------- قرارداد فایل ----------
+    for (const g of [
+        { file: 'js/assessment/classic-stroop.js', key: 'classic-stroop' },
+        { file: 'js/assessment/flanker.js', key: 'flanker' }
+    ]) {
+        test(g.key + ': فایل و قرارداد', () => {
+            ok(fs.existsSync(path.join(ROOT, g.file)), 'فایل');
+            const src = read(g.file);
+            ok(src.indexOf('buildRound') !== -1, 'buildRound');
+            ok(src.indexOf('renderRound') !== -1, 'renderRound');
+            ok(src.indexOf('instructionsHtml') !== -1, 'متن آموزشی');
+            ok(src.indexOf('cleanup') !== -1, 'cleanup');
+            ok(src.indexOf('AssessmentEngine.register') !== -1, 'ثبت');
+            ok(src.indexOf("domain: 'attention'") !== -1, 'دامنه = attention');
+        });
+
+        test(g.key + ': بدون setTimeout خام و با clock', () => {
+            const src = read(g.file);
+            ok(src.indexOf('setTimeout') === -1, 'بدون setTimeout');
+            ok(src.indexOf('setInterval') === -1, 'بدون setInterval');
+            ok(src.indexOf('clock.after') !== -1, 'clock.after');
+            ok(src.indexOf('clock.cancel') !== -1, 'clock.cancel');
+        });
+
+        test(g.key + ': ۴ تمرین / ۱۶ آزمون / پنجرهٔ ۲۰۰۰ms', () => {
+            const src = read(g.file);
+            ok(src.indexOf('practiceRounds: 4') !== -1, '۴ تمرین');
+            ok(src.indexOf('testRounds: 16') !== -1, '۱۶ آزمون');
+            ok(src.indexOf('responseWindowMs: 2000') !== -1, '۲۰۰۰ms');
+        });
+    }
+
+    test('هر دو در رجیستری موتور ثبت شده‌اند', () => {
+        eq(run(stroopCtx, 'AssessmentEngine.registry.has("classic-stroop")'), true, 'classic-stroop ثبت شد');
+        eq(run(flankerCtx, 'AssessmentEngine.registry.has("flanker")'), true, 'flanker ثبت شد');
+    });
+
+    // ---------- منطق استروپ ----------
+    test('استروپ: هم‌خوان/ناهم‌خوان و تفاوت کلمه و جوهر', () => {
+        const src = '(() => { const g = AssessmentEngine.registry.get("classic-stroop"); let inc = 0, con = 0, bad = 0; for (let i = 0; i < 400; i++) { const r = g.buildRound(); if (r.isCongruent) { con++; if (r.ink.name !== r.word) bad++; } else { inc++; if (r.ink.name === r.word) bad++; if (!r.ink.id || !r.ink.hex) bad++; } } return { inc, con, bad }; })()';
+        const r = run(stroopCtx, src);
+        ok(r.con > 100, 'هم‌خوان تولید شد: ' + r.con);
+        ok(r.inc > 100, 'ناهم‌خوان تولید شد: ' + r.inc);
+        eq(r.bad, 0, 'هیچ دور ناسازگاری نبود');
+    });
+
+    test('استروپ: چهار رنگ تعریف شده', () => {
+        const src = read('js/assessment/classic-stroop.js');
+        for (const name of ['قرمز', 'آبی', 'سبز', 'زرد']) {
+            ok(src.indexOf(name) !== -1, name);
+        }
+    });
+
+    // ---------- منطق فلنکر ----------
+    test('فلنکر: جهت مرکزی و فلنکرها', () => {
+        const src = '(() => { const g = AssessmentEngine.registry.get("flanker"); let con = 0, inc = 0, bad = 0; for (let i = 0; i < 400; i++) { const r = g.buildRound(); if (r.direction !== "left" && r.direction !== "right") bad++; if (r.isCongruent) { con++; if (r.flankerDir !== r.direction) bad++; } else { inc++; if (r.flankerDir === r.direction) bad++; } } return { con, inc, bad }; })()';
+        const r = run(flankerCtx, src);
+        ok(r.con > 100, 'هم‌خوان: ' + r.con);
+        ok(r.inc > 100, 'ناهم‌خوان: ' + r.inc);
+        eq(r.bad, 0, 'ناسازگاری نداشت');
+    });
+
+    // ---------- ثبت RT ----------
+    test('استروپ: RT و درستی با دقت صدم میلی‌ثانیه', () => {
+        const src = '(() => { let fake = 1000; const g = AssessmentEngine.registry.get("classic-stroop"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ word: "قرمز", ink: { id: "red", hex: "#e74c3c", name: "قرمز" }, isCongruent: true }, e); fake = 1450.5; window._stroopAns("red"); const t = e.state.trials.slice(-1)[0]; return { rt: t.rtMs, correct: t.correct, con: t.isCongruent }; })()';
+        const r = run(stroopCtx, src);
+        eq(r.rt, 450.5, 'RT = 450.5ms');
+        eq(r.correct, true, 'پاسخ درست');
+        eq(r.con, true, 'isCongruent ثبت شد');
+    });
+
+    test('استروپ: پاسخ غلط و بی‌پاسخ هر دو نادرست‌اند', () => {
+        const wrongSrc = '(() => { let fake = 500; const g = AssessmentEngine.registry.get("classic-stroop"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ word: "قرمز", ink: { id: "red", hex: "#e74c3c", name: "قرمز" }, isCongruent: false }, e); fake = 900; window._stroopAns("blue"); const t = e.state.trials.slice(-1)[0]; return { correct: t.correct, err: t.errorType }; })()';
+        const w = run(stroopCtx, wrongSrc);
+        eq(w.correct, false, 'غلط');
+        eq(w.err, 'wrong_button', 'نوع خطا');
+
+        const noSrc = '(() => { let fake = 500; const g = AssessmentEngine.registry.get("classic-stroop"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ word: "آبی", ink: { id: "blue", hex: "#3498db", name: "آبی" }, isCongruent: true }, e); fake = 2500; window._stroopAns(null); const t = e.state.trials.slice(-1)[0]; return { correct: t.correct, err: t.errorType, rt: t.rtMs }; })()';
+        const n = run(stroopCtx, noSrc);
+        eq(n.correct, false, 'بی‌پاسخ = نادرست');
+        ok(n.rt >= 2000, 'RT پنجرهٔ کامل: ' + n.rt);
+    });
+
+    test('فلنکر: RT و درستی جهت', () => {
+        const okSrc = '(() => { let fake = 1000; const g = AssessmentEngine.registry.get("flanker"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ direction: "left", flankerDir: "right", isCongruent: false }, e); fake = 1620.25; window._flankerAns("left"); const t = e.state.trials.slice(-1)[0]; return { rt: t.rtMs, correct: t.correct, con: t.isCongruent }; })()';
+        const a = run(flankerCtx, okSrc);
+        eq(a.rt, 620.25, 'RT = 620.25ms');
+        eq(a.correct, true, 'فلش مرکزی درست');
+        eq(a.con, false, 'ناهم‌خوان');
+
+        const badSrc = '(() => { let fake = 1000; const g = AssessmentEngine.registry.get("flanker"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ direction: "right", flankerDir: "right", isCongruent: true }, e); fake = 1200; window._flankerAns("left"); const t = e.state.trials.slice(-1)[0]; return { correct: t.correct, err: t.errorType }; })()';
+        const b = run(flankerCtx, badSrc);
+        eq(b.correct, false, 'جهت غلط');
+        eq(b.err, 'wrong_button', 'نوع خطا');
+    });
+
+    // ---------- نمرات ----------
+    test('computeScores برای هر دو بازی نمره تولید می‌کند', () => {
+        const src = '(() => { const trials = [ { isPractice: false, correct: true, rtMs: 600, isCongruent: true }, { isPractice: false, correct: true, rtMs: 700, isCongruent: true }, { isPractice: false, correct: true, rtMs: 900, isCongruent: false }, { isPractice: false, correct: false, rtMs: 800, isCongruent: false } ]; const st = AssessmentEngine.computeScores("classic-stroop", trials); const fl = AssessmentEngine.computeScores("flanker", trials); return { st, fl }; })()';
+        const r = run(stroopCtx, src);
+        eq(r.st.st_accuracy, 0.75, 'دقت استروپ');
+        eq(r.st.st_median_rt, 700, 'میانهٔ RT صحیح‌ها');
+        eq(r.st.st_interference_ms, 250, 'اثر تداخل = ۹۰۰ منهای ۶۵۰');
+        eq(r.fl.fl_accuracy, 0.75, 'دقت فلنکر');
+        ok(typeof r.fl.fl_trials === 'number', 'تعداد فلنکر');
+    });
+
+    test('نگاشت درصد در navigation.js اضافه شده', () => {
+        const nav = read('js/ui/navigation.js');
+        ok(nav.indexOf("key === 'classic-stroop'") !== -1, 'نگاشت اضافه شد');
+        ok(nav.indexOf('fl_accuracy') !== -1, 'فیلد فلنکر');
+    });
+});

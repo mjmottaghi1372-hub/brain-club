@@ -1396,6 +1396,12 @@ function scoreToPercent(key, sc) {
     if (key === 'n-back') {
         return clamp(((sc.nback_dprime || 0) / 4) * 100);
     }
+    if (key === 'classic-stroop' || key === 'flanker') {
+        const acc = (sc.st_accuracy !== undefined ? sc.st_accuracy : sc.fl_accuracy) || 0;
+        const rt = (sc.st_median_rt !== undefined ? sc.st_median_rt : sc.fl_median_rt) || 900;
+        const speed = Math.max(0, (1400 - rt) / 1400) * 20;
+        return clamp(acc * 100 * 0.8 + speed);
+    }
     if (key === 'day-night-stroop') {
         const acc = (sc.dn_accuracy || 0) * 100;
         const speedBonus = sc.dn_median_rt ? Math.max(0, (2000 - sc.dn_median_rt) / 2000) * 15 : 0;
