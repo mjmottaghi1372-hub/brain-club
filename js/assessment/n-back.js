@@ -11,7 +11,7 @@
     const KEY = 'n-back';
 
     const CFG = {
-        n: 2,
+        n: 1,                  // v1.4.4: ۱-Back (۲-Back برای شروع سخت بود)
         stimMs: 500,           // مدت نمایش محرک
         soaMs: 2000,           // onset → onset
         practiceRounds: 6,     // ⛔ ثبت نمی‌شود
@@ -50,6 +50,18 @@
             seq.push({ shape: shape, isTarget: i >= n && shape === seq[i - n].shape });
         }
         return seq;
+    }
+
+    // تضمین حداقل چند هدف در تمرین تا کاربر تجربهٔ «تطابق» را ببیند
+    function ensureTargets(sequence, n, minTargets) {
+        let have = sequence.filter(function (s) { return s.isTarget; }).length;
+        for (let i = sequence.length - 1; i >= n && have < minTargets; i--) {
+            if (sequence[i].isTarget) continue;
+            sequence[i].shape = sequence[i - n].shape;
+            sequence[i].isTarget = true;
+            have++;
+        }
+        return sequence;
     }
 
     let timers = [];
@@ -127,10 +139,16 @@
             else { correct = true; errorType = null; }                                   // CR
 
             if (phaseOfSeq === 'practice') {
-                if (isTarget && pressed) setFeedback('✅ درست! این «تطابق» بود', true);
-                else if (isTarget && !pressed) setFeedback('❌ این یکی تطابق بود', false);
-                else if (!isTarget && pressed) setFeedback('❌ این تطابق نبود', false);
-                else setFeedback('✅ درست — نباید می‌زدی', true);
+                // v1.4.4: بازخورد فقط بر اساس عملکرد واقعی کاربر
+                if (isTarget && pressed) {
+                    setFeedback('✅ آفرین — این تطابق بود، زدنش درست بود', true);
+                } else if (isTarget && !pressed) {
+                    setFeedback('❌ این یکی با قبلی یکسان بود؛ باید «تطابق» می‌زدی', false);
+                } else if (!isTarget && pressed) {
+                    setFeedback('❌ این یکی با قبلی یکسان نبود؛ نباید می‌زدی', false);
+                } else {
+                    setFeedback('➖ درست — این یکی تطابق نبود', true);
+                }
             }
 
             idx++;
@@ -168,13 +186,14 @@
         key: KEY,
         domain: 'working_memory',
         name: 'حافظهٔ پویا',
+        ownFeedback: true,     // v1.4.4: بازخورد را خود بازی می‌دهد
         practiceRounds: CFG.practiceRounds,
         testRounds: CFG.testRounds,
 
         instructionsHtml: function () {
-            return '<h2>حافظهٔ پویا — ۲ مرحله به عقب</h2>' +
+            return '<h2>حافظهٔ پویا — ۱ مرحله به عقب</h2>' +
                 '<p>چهار شکل یکی‌یکی نمایش داده می‌شوند.</p>' +
-                '<p><strong>اگر شکلِ فعلی با شکلِ <em>دو مرحله قبل</em> یکسان بود، دکمهٔ «تطابق» را بزن.</strong></p>' +
+                '<p><strong>اگر شکلِ فعلی با شکلِ <em>یک مرحله قبل</em> یکسان بود، دکمهٔ «تطابق» را بزن.</strong></p>' +
                 '<p>اگر یکسان نبود، هیچ دکمه‌ای را نزن.</p>' +
                 '<p>هر شکل نیم‌ثانیه دیده می‌شود و هر ۲ ثانیه شکل بعدی می‌آید.</p>' +
                 '<p class="asm-hint">ابتدا ۶ دور تمرین با بازخورد فوری، سپس ۲۴ دور آزمون بدون بازخورد.</p>';
@@ -193,6 +212,7 @@
                 const len = (phase === 'practice') ? CFG.practiceRounds : CFG.testRounds;
                 seq = makeSequence(len + CFG.n, CFG.n,
                     (phase === 'practice') ? 0.5 : CFG.targetRate);
+                if (phase === 'practice') ensureTargets(seq, CFG.n, 2);
                 idx = CFG.n;   // دو محرک اول همیشه غیرهدف
             }
 

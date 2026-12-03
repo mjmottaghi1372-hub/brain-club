@@ -73,7 +73,8 @@ suite('۱.۲.۱ — آواتارهای SVG', () => {
 suite('۱.۲.۱ — تقسیم CSS', () => {
     test('dist/extra.min.css ساخته شده و کوچک است', () => {
         ok(fs.existsSync(path.join(ROOT, 'dist', 'extra.min.css')), 'extra.min.css');
-        ok(size('dist/extra.min.css') < 20000, 'زیر ۲۰KB');
+        // v1.4.4: با افزودن CSS شش بازی ارزیابی، سقف به ۲۶KB رسید (همچنان تنبل و خارج از مسیر اولیه)
+        ok(size('dist/extra.min.css') < 26000, 'زیر ۲۶KB');
     });
 
     test('CSS بحرانی داخل index.html است و استایل‌های بازی را ندارد', () => {

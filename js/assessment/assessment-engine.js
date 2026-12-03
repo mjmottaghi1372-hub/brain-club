@@ -74,14 +74,27 @@ const AssessmentEngine = (function () {
             .map((x) => x.rtMs);
 
         if (gameKey === 'srt') {
+            // v1.4.4: نمرات Go / No-Go
             const mean = rts.length ? rts.reduce((a, b) => a + b, 0) / rts.length : null;
+            const goTrials = t.filter((x) => x.isGo === true);
+            const nogoTrials = t.filter((x) => x.isGo === false);
+            const goHit = goTrials.filter((x) => x.correct).length;
+            const misses = t.filter((x) => x.errorType === 'miss').length;
+            const falseAlarm = t.filter((x) => x.errorType === 'false_alarm').length;
+            const correctAll = t.filter((x) => x.correct).length;
             return {
                 srt_median_rt: _median(rts),
                 srt_mean_rt: mean,
                 srt_sd_rt: rts.length > 1
                     ? Math.sqrt(rts.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / rts.length)
                     : null,
-                srt_lapse_count: t.filter((x) => x.errorType === 'lapse').length,
+                srt_go_trials: goTrials.length,
+                srt_nogo_trials: nogoTrials.length,
+                srt_go_hits: goHit,
+                srt_miss_count: misses,
+                srt_false_alarms: falseAlarm,
+                srt_accuracy: t.length ? correctAll / t.length : null,
+                srt_false_alarm_rate: nogoTrials.length ? falseAlarm / nogoTrials.length : null,
                 srt_premature_count: t.filter((x) => x.errorType === 'premature').length,
                 srt_valid_trials: t.length
             };

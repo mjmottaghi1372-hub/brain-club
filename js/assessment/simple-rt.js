@@ -1,7 +1,10 @@
 // =====================================================
-// SIMPLE REACTION TIME (SRT) — سرعت پردازش (بزرگسال)
-// مرجع: Deary, Johnson & Starr (2010); Dinges & Powell (1985) — PVT
-//   تأخیر تصادفی ۱۰۰۰–۳۰۰۰ms → محرک → ثبت RT خالص
+// GO / NO-GO — سرعت پردازش و کنترل بازدارنده (بزرگسال)
+// v1.4.4: ارتقا از Simple RT به Go/No-Go
+// مرجع: Donders (1868); Barkley (1997)
+//   Go   = دایرهٔ سبز  → باید کلیک شود
+//   No-Go = مربع قرمز  → نباید کلیک شود
+//   تأخیر تصادفی ۱۰۰۰–۳۰۰۰ms · نمایش محرک ۵۰۰ms
 //   ۳ دور تمرینی که در نتایج علمی ثبت نمی‌شود
 // =====================================================
 (function () {
@@ -12,15 +15,17 @@
     const CFG = {
         delayMinMs: 1000,
         delayMaxMs: 3000,
-        responseWindowMs: 2000,   // بعد از آن = lapse
+        stimMs: 500,              // مدت نمایش محرک = پنجرهٔ پاسخ
         practiceRounds: 3,        // ⛔ ثبت نمی‌شود
-        testRounds: 12,
+        testRounds: 16,
+        goRatio: 0.7,             // ۷۰٪ Go · ۳۰٪ No-Go
         minValidRtMs: 100         // RT کمتر از این = premature مشکوک
     };
 
     let timers = [];
     let engineRef = null;
     let stimulusOn = false;
+    let currentIsGo = false;
     let onsetAt = 0;
     let locked = false;
 
@@ -29,26 +34,42 @@
         timers = [];
     }
 
+    function paintStimulus(on) {
+        const dot = document.getElementById('asm-srt-dot');
+        if (!dot) return;
+        if (!on) {
+            dot.className = 'asm-srt-dot';
+            return;
+        }
+        dot.className = 'asm-srt-dot is-on ' + (currentIsGo ? 'is-go' : 'is-nogo');
+    }
+
     // -------------------------------------------------
-    // نمایش محرک
+    // نمایش محرک و بستن پنجرهٔ پاسخ
     // -------------------------------------------------
-    function showStimulus(stage) {
+    function showStimulus(round) {
         stimulusOn = true;
+        currentIsGo = !!round.isGo;
         onsetAt = engineRef.markStimulusOnset();
 
-        const dot = document.getElementById('asm-srt-dot');
-        if (dot) dot.classList.add('is-on');
+        paintStimulus(true);
         const hint = document.getElementById('asm-srt-hint');
         if (hint) hint.innerText = '';
 
-        // پنجرهٔ پاسخ
         timers.push(clock.after(function () {
             if (locked) return;
             locked = true;
             stimulusOn = false;
-            if (dot) dot.classList.remove('is-on');
-            engineRef.recordTrial(null, false, 'lapse', { delayMs: null });
-        }, CFG.responseWindowMs));
+            paintStimulus(false);
+
+            if (currentIsGo) {
+                // Go بدون پاسخ → از قلم افتاده
+                engineRef.recordTrial(null, false, 'miss', { isGo: true, responded: false, stimMs: CFG.stimMs });
+            } else {
+                // No-Go بدون کلیک → سرکوب موفق (پاسخ درست)
+                engineRef.recordTrial(null, true, null, { isGo: false, responded: false, stimMs: CFG.stimMs });
+            }
+        }, CFG.stimMs));
     }
 
     // -------------------------------------------------
@@ -57,30 +78,26 @@
     function respond() {
         if (!engineRef || locked) return;
 
-        if (!stimulusOn) {
-            // کلیک قبل از محرک (یا در فاصلهٔ بین دو دور)
-            if (engineRef.state.phase !== 'practice' && engineRef.state.phase !== 'test') return;
-            locked = true;
-            engineRef.recordTrial(null, false, 'premature', {});
-            return;
-        }
+        // v1.4.4: کلیک در فاصلهٔ انتظار نادیده گرفته می‌شود (بدون جریمه)
+        if (!stimulusOn) return;
 
         const rt = Math.max(0, engineRef.now() - onsetAt);
         locked = true;
         stimulusOn = false;
+        paintStimulus(false);
 
-        const dot = document.getElementById('asm-srt-dot');
-        if (dot) dot.classList.remove('is-on');
-        if (dot) {
-            dot.classList.add('is-hit');
-            timers.push(clock.after(function () { dot.classList.remove('is-hit'); }, 200));
-        }
-
-        // RT غیرممکن (خیلی کوتاه) به‌عنوان پاسخ زودهنگام علامت می‌خورد
         const tooFast = rt < CFG.minValidRtMs;
-        engineRef.recordTrial(rt, !tooFast, tooFast ? 'premature' : null, {
-            delayMs: null, tooFast: tooFast
-        });
+
+        if (currentIsGo) {
+            engineRef.recordTrial(rt, !tooFast, tooFast ? 'premature' : null,
+                { isGo: true, responded: true, stimMs: CFG.stimMs, tooFast: tooFast });
+            playSound(!tooFast ? 'correct' : 'wrong');
+        } else {
+            // کلیک روی No-Go → هشدار کاذب
+            engineRef.recordTrial(rt, false, 'false_alarm',
+                { isGo: false, responded: true, stimMs: CFG.stimMs });
+            playSound('wrong');
+        }
     }
 
     // -------------------------------------------------
@@ -94,16 +111,25 @@
         testRounds: CFG.testRounds,
 
         instructionsHtml: function () {
-            return '<h2>واکنش سریع</h2>' +
-                '<p>یک ضربدر در وسط صفحه می‌بینی. به آن نگاه کن.</p>' +
-                '<p><strong>به‌محض اینکه یک دایرهٔ رنگی ظاهر شد، در سریع‌ترین زمان ممکن روی صفحه ضربه بزن.</strong></p>' +
-                '<p>قبل از ظاهر شدن دایره ضربه نزن — آن دور خطا حساب می‌شود.</p>' +
-                '<p class="asm-hint">ابتدا ۳ دور تمرین، سپس ۱۲ دور آزمون. زمان واکنش با دقت میلی‌ثانیه ثبت می‌شود.</p>';
+            return '<h2>واکنش سریع (Go / No-Go)</h2>' +
+                '<p><strong>دایرهٔ سبز</strong> دیدی؟ در سریع‌ترین زمان ممکن ضربه بزن.</p>' +
+                '<p><strong>مربع قرمز</strong> دیدی؟ <em>هیچ</em> کاری نکن — ضربه نزن.</p>' +
+                '<p>هر محرک نیم‌ثانیه روی صفحه است؛ فقط در همان لحظه ضربه حساب می‌شود.</p>' +
+                '<p>قبل از ظاهر شدن محرک ضربه نزن — نادیده گرفته می‌شود.</p>' +
+                '<p class="asm-hint">ابتدا ۳ دور تمرین، سپس ۱۶ دور آزمون. زمان واکنش با دقت میلی‌ثانیه ثبت می‌شود.</p>';
         },
 
-        buildRound: function () {
+        buildRound: function (cfg, engine) {
+            if (engine) engineRef = engine;
             const delay = CFG.delayMinMs + Math.random() * (CFG.delayMaxMs - CFG.delayMinMs);
-            return { delayMs: Math.round(delay), responseWindowMs: CFG.responseWindowMs };
+            // توازن: هر کوشش سوم حتماً No-Go (~۳۳٪)
+            const forceNoGo = !!(engine && engine.state.trialIndex % 3 === 2);
+            const isGo = forceNoGo ? false : (Math.random() < CFG.goRatio);
+            return {
+                delayMs: Math.round(delay),
+                stimMs: CFG.stimMs,
+                isGo: isGo
+            };
         },
 
         renderRound: function (round, engine) {
@@ -125,8 +151,7 @@
                     '<div class="asm-srt-hint" id="asm-srt-hint">آماده باش…</div>' +
                 '</div>';
 
-            // محرک پس از تأخیر تصادفی
-            timers.push(clock.after(function () { showStimulus(stage); }, round.delayMs));
+            timers.push(clock.after(function () { showStimulus(round); }, round.delayMs));
         },
 
         cleanup: function () {

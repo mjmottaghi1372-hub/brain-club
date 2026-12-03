@@ -438,6 +438,7 @@ function updateMenuDisplay() {
     if (readfreeBtn) readfreeBtn.classList.toggle('active', state.readFreeMode);
 
     if (typeof renderGoalChip === 'function') renderGoalChip();
+    if (typeof renderAssessmentResume === 'function') renderAssessmentResume();
     if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
     renderDailyWorkoutCard();
     renderLumosityGrid();
@@ -1074,6 +1075,27 @@ function renderActivityChart() {
 
 // نگاشت دامنه → آیکون و رنگ از DOMAINS خوانده می‌شود
 
+
+// بنر ارزیابی نیمه‌کاره (v1.4.4)
+function renderAssessmentResume() {
+    const box = document.getElementById('dash-resume');
+    if (!box) return;
+
+    const pending = state.assessmentStatus === 'in_progress' && !state.assessmentCompleted;
+    if (!pending) { box.hidden = true; return; }
+
+    const total = (state.currentAssessmentQueue || []).length;
+    const done = state.currentAssessmentIndex || 0;
+    const left = Math.max(0, total - done);
+    const msg = document.getElementById('dash-resume-msg');
+    if (msg) {
+        msg.innerText = left > 0
+            ? toFa(left) + ' مرحله باقی مانده — از همان‌جا ادامه بده'
+            : 'برای دیدن نتیجه، ارزیابی را کامل کن';
+    }
+    box.hidden = false;
+}
+
 // نشانگر هدف فعال در بالای داشبورد (v1.4.1)
 function renderGoalChip() {
     const box = document.getElementById('dash-goal');
@@ -1305,6 +1327,7 @@ function runAssessmentSession(game, key) {
         deps: {
             onTrial: function (trial, isPractice) {
                 if (!isPractice || !fb) return;   // بازخورد فقط در تمرین
+                if (game.ownFeedback) return;     // v1.4.4: بازی خودش بازخورد می‌دهد
                 fb.innerText = trial.correct ? '✅ درست' : '❌ دوباره دقت کن';
                 fb.className = 'asm-feedback ' + (trial.correct ? 'ok' : 'bad');
                 // پیام UI با تایمر مستقل (نه clock) — دام ۱ در PROJECT_MEMORY
@@ -1391,7 +1414,11 @@ function scoreToPercent(key, sc) {
     }
     if (key === 'srt') {
         const rt = sc.srt_median_rt || 900;
-        return clamp(((1200 - rt) / 900) * 100);
+        const speed = clamp(((1200 - rt) / 900) * 100);
+        const acc = (sc.srt_accuracy !== undefined && sc.srt_accuracy !== null) ? sc.srt_accuracy : null;
+        if (acc === null) return speed;
+        const fa = sc.srt_false_alarm_rate || 0;
+        return clamp(acc * 100 * 0.7 + speed * 0.3 - fa * 30);
     }
     if (key === 'n-back') {
         return clamp(((sc.nback_dprime || 0) / 4) * 100);

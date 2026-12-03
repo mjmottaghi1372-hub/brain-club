@@ -69,7 +69,7 @@ const ASSESSMENT_META = {
     'corsi':            { name: 'توالی بلوک‌ها', icon: 'grid-3x3', domain: 'working_memory',   file: 'corsi',            practice: 2, rounds: 8  },
     'day-night-stroop': { name: 'روز و شب',      icon: 'sun',      domain: 'attention',        file: 'day-night-stroop', practice: 3, rounds: 12 },
     'srt':              { name: 'واکنش سریع',     icon: 'zap',      domain: 'processing_speed', file: 'simple-rt',        practice: 3, rounds: 12 },
-    'n-back':           { name: 'حافظهٔ پویا',   icon: 'layers',   domain: 'working_memory',   file: 'n-back',           practice: 6, rounds: 24 },
+    'n-back':           { name: 'حافظهٔ پویا',   icon: 'layers',   domain: 'working_memory',   file: 'n-back',           practice: 6, rounds: 24, n: 1 },
     'classic-stroop':   { name: 'استروپ کلاسیک', icon: 'palette',  domain: 'attention',        file: 'classic-stroop',   practice: 4, rounds: 16 },
     'flanker':          { name: 'توجه انتخابی',   icon: 'target',   domain: 'attention',        file: 'flanker',          practice: 4, rounds: 16 }
 };

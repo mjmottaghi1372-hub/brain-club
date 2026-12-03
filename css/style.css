@@ -3454,16 +3454,17 @@ body { padding-bottom: 92px; }
     pointer-events: none;
 }
 
+/* v1.4.4: شبکهٔ منظم ۳×۳ — فاصلهٔ بصری یکسان */
 .asm-corsi-grid {
-    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-sm);
     width: min(100%, 300px);
-    aspect-ratio: 1 / 1;
     margin: 22px auto 0;
 }
 
 .asm-corsi-block {
-    position: absolute;
-    width: 22%;
+    width: 100%;
     aspect-ratio: 1 / 1;
     border: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
     border-radius: var(--radius-md);
@@ -3486,6 +3487,13 @@ body { padding-bottom: 92px; }
     background: var(--color-accent);
     border-color: var(--color-accent);
     transform: scale(.94);
+}
+
+.asm-corsi-hint.is-turn {
+    color: var(--color-primary-text);
+    font-weight: 900;
+    font-size: var(--font-sm);
+    animation: goalChipIn 300ms var(--ease-out) both;
 }
 
 .asm-corsi-block:focus-visible {
@@ -3534,6 +3542,19 @@ body { padding-bottom: 92px; }
 }
 
 .asm-srt-dot.is-hit { transform: scale(1.25); }
+
+/* v1.4.4: Go = دایرهٔ سبز · No-Go = مربع قرمز */
+.asm-srt-dot.is-on.is-go {
+    width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #d4f8e8, #00b894 70%);
+    box-shadow: 0 0 26px rgba(0, 184, 148, .6);
+}
+
+.asm-srt-dot.is-on.is-nogo {
+    width: 92px; height: 92px; border-radius: 10px;
+    background: radial-gradient(circle at 35% 30%, #ffd6d1, #e74c3c 70%);
+    box-shadow: 0 0 26px rgba(231, 76, 60, .55);
+}
 
 .asm-srt-hint {
     position: absolute;
@@ -3753,3 +3774,69 @@ body { padding-bottom: 92px; }
     .asm-nb-card, .asm-srt-dot, .asm-corsi-block { transition: none; }
     .asm-start-btn:active, .asm-match-btn:active, .asm-dn-btn:active { transform: none; }
 }
+
+/* ---------- بنر ارزیابی نیمه‌کاره (v1.4.4) ---------- */
+.dash-resume {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: 8px var(--space-sm);
+    margin-bottom: var(--space-sm);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-warning) 12%, #fff);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 38%, transparent);
+    animation: goalChipIn 380ms var(--ease-out) both;
+}
+
+.dash-resume[hidden] { display: none; }
+
+.dash-resume-icon {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-warning) 20%, transparent);
+    color: #b35309;
+}
+
+.dash-resume-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.dash-resume-kicker {
+    font-size: 10px;
+    font-weight: 800;
+    color: #b35309;
+}
+
+.dash-resume-msg {
+    font-size: var(--font-xs);
+    font-weight: 700;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+
+.dash-resume-btn {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--color-warning);
+    color: #4a2c00;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-fast) ease;
+}
+
+.dash-resume-btn:hover { filter: brightness(1.06); }
+.dash-resume-btn:active { transform: scale(.95); }

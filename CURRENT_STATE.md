@@ -1,7 +1,7 @@
 # وضعیت فعلی پروژه — باشگاه نورونی‌ها
 
-**نسخه ۱٫۴٫۳** · **۴۸۳ تست سبز** · موتور ارزیابی مستقل از `GameController` (بدون DDA/جان) با **۶ بازی**: Corsi، Day-Night Stroop، Flanker، SRT، N-Back (۲-back) و Classic Stroop.
-سبد ارزیابی: `child: [corsi, day-night-stroop, flanker]` · `teen: [corsi, srt, flanker]` · `adult: [srt, n-back, classic-stroop]`؛ جریان `ثبت پروفایل → ارزیابی → هدف‌گذاری → منو`.
-دادهٔ خام هر کوشش (`rtMs` با دقت ۰٫۰۱ms، `correct`، `errorType`، `isCongruent`، محرک) در `state.assessmentData.rawTrials` و نمرات در `scores` ذخیره می‌شود؛ کوشش‌های تمرینی (۴+۴ برای دو بازی جدید) هرگز ثبت نمی‌شوند.
-نمرات استروپ و فلنکر شامل دقت، میانهٔ RT، RT هم‌خوان/ناهم‌خوان و **اثر تداخل** (`incongruent − congruent`) است؛ کش سرویس‌ورکر `neuron-club-v18` با ۶ فایل ارزیابی در `dist/assessment/`.
-اجرای گروهی تست: `node test/run.js --group assessment` · بیلد: `npm run build` (۵۴۵٫۹KB → ۳۲۶٫۸KB، ۴۰٪ صرفه‌جویی).
+**نسخه ۱٫۴٫۴** · **۵۰۰ تست سبز** (assessment: **۱۰۳**) · موتور ارزیابی مستقل با **۶ بازی**: Corsi، Day-Night Stroop، Flanker، SRT (Go/No-Go)، N-Back (۱-back) و Classic Stroop.
+بنر **«ارزیابی نیمه‌کاره — ادامه»** در داشبورد (`#dash-resume`) وقتی `assessmentStatus === 'in_progress'` باشد نمایش داده می‌شود و ارزیابی را از همان مرحله ادامه می‌دهد.
+Corsi اکنون **شبکهٔ منظم ۳×۳** با تأخیر ثابت `clock.after(showMs + gapMs)` (باگ درِیفت زمان‌بندی رفع شد) و پیام **«حالا نوبت توست»** پیش از فعال‌شدن کلیک.
+SRT به **Go/No-Go** ارتقا یافت: دایرهٔ سبز (Go) باید زده شود، مربع قرمز (No-Go) نباید؛ تأخیر ۱۰۰۰–۳۰۰۰ms، نمایش ۵۰۰ms، `false_alarm` برای No-Go، `miss` برای Go بی‌پاسخ؛ کلیک در فاصلهٔ انتظار نادیده گرفته می‌شود.
+N-Back روی **۱-Back** تنظیم شد و بازخوردش با `ownFeedback: true` از بازنویسی عمومی رها شد؛ متن بازخورد واقعی («این یکی با قبلی یکسان بود» / «نبود») و تضمین حداقل ۲ هدف در تمرین.

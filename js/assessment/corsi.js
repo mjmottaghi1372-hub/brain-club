@@ -12,6 +12,7 @@
     const CFG = {
         showMs: 650,          // روشن‌بودن هر بلوک
         gapMs: 260,           // فاصلهٔ تاریک بین بلوک‌ها
+        turnDelayMs: 600,     // مکث بعد از آخرین بلوک تا فعال‌شدن کلیک
         practiceRounds: 2,    // ⛔ ثبت نمی‌شود
         practiceSpan: 2,
         // آزمون: span صعودی، ۲ کوشش در هر طول
@@ -21,13 +22,9 @@
     };
 
     // چیدمان غیرشبکه‌ای استاندارد (درصدی)
-    // چیدمان غیرشبکه‌ای استاندارد (درصدی)
-    // هر بلوک ۲۲٪ عرض دارد → max(x)+22 و max(y)+22 باید ≤ ۱۰۰ باشد
-    const LAYOUT = [
-        { x: 10, y: 12 }, { x: 45, y: 4  }, { x: 74, y: 15 },
-        { x: 6,  y: 45 }, { x: 41, y: 41 }, { x: 72, y: 49 },
-        { x: 17, y: 74 }, { x: 50, y: 76 }, { x: 76, y: 70 }
-    ];
+    // v1.4.4: شبکهٔ منظم ۳×۳ (مانند صفحه‌کلید) — فاصلهٔ بصری یکسان
+    const LAYOUT = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    const GRID_COLS = 3;
 
     // -------------------------------------------------
     // نمونه‌گیری توالی بدون تکرار بلوک
@@ -66,16 +63,16 @@
         const blocks = grid.querySelectorAll('.asm-corsi-block');
 
         let i = 0;
-        let elapsed = 0;
 
         function step() {
             if (i >= current.sequence.length) {
-                // پایان نمایش → آغاز ورودی کاربر
-                locked = false;
-                userInput = [];
-                inputStartAt = engineRef ? engineRef.now() : 0;
+                // پایان نمایش → پیام «نوبت توست» سپس فعال‌سازی کلیک
                 const hint = document.getElementById('asm-corsi-hint');
-                if (hint) hint.innerText = 'حالا به همان ترتیب لمس کن';
+                if (hint) {
+                    hint.innerText = 'حالا نوبت توست';
+                    hint.classList.add('is-turn');
+                }
+                timers.push(clock.after(beginInput, CFG.turnDelayMs));
                 return;
             }
             const idx = current.sequence[i];
@@ -87,14 +84,26 @@
             }, CFG.showMs));
 
             i++;
-            elapsed += CFG.showMs + CFG.gapMs;
-            timers.push(clock.after(step, elapsed));
+            // ✅ v1.4.4: تأخیر ثابت و نسبی — بدون انباشت (باگ درِیفت زمان‌بندی)
+            timers.push(clock.after(step, CFG.showMs + CFG.gapMs));
         }
 
         const hint = document.getElementById('asm-corsi-hint');
-        if (hint) hint.innerText = 'تماشا کن…';
+        if (hint) { hint.innerText = 'تماشا کن…'; hint.classList.remove('is-turn'); }
         locked = true;
         step();
+    }
+
+    // فعال‌سازی ورودی کاربر بعد از پیام «نوبت توست»
+    function beginInput() {
+        const hint = document.getElementById('asm-corsi-hint');
+        if (hint) {
+            hint.innerText = 'حالا به همان ترتیب لمس کن';
+            hint.classList.remove('is-turn');
+        }
+        userInput = [];
+        inputStartAt = engineRef ? engineRef.now() : 0;
+        locked = false;
     }
 
     // -------------------------------------------------
@@ -196,9 +205,7 @@
                 '<div class="asm-corsi-grid" role="group" aria-label="بلوک‌ها">';
 
             for (let i = 0; i < CFG.blockCount; i++) {
-                const p = LAYOUT[i];
                 html += '<button type="button" class="asm-corsi-block" ' +
-                    'style="inset-inline-start:' + p.x + '%;top:' + p.y + '%" ' +
                     'data-index="' + i + '" ' +
                     'aria-label="بلوک ' + toFa(i + 1) + '" ' +
                     'onclick="window.__corsiTap(' + i + ')"></button>';
