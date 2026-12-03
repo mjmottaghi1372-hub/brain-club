@@ -1,0 +1,549 @@
+/* =====================================================
+   games.css — ۱۳ بازی تمرینی و صفحهٔ نتیجه
+   منبع ماژولار — build.js این چهار فایل را به ترتیب می‌خواند
+   ===================================================== */
+
+/* --- Result Page (3.4) --- */
+/* ============ Result Page (3.4) ============ */
+.result-card {
+    background: white;
+    border-radius: 20px;
+    padding: 25px 20px;
+    margin: 15px 0;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+}
+
+.result-header {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.result-emoji {
+    font-size: 80px;
+    line-height: 1;
+    margin-bottom: 10px;
+    display: inline-block;
+    animation: popIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+@keyframes popIn {
+    0% { transform: scale(0) rotate(-180deg); opacity: 0; }
+    60% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.result-title {
+    color: #0984e3;
+    margin: 0;
+    font-size: 22px;
+}
+
+.result-score-box {
+    text-align: center;
+    padding: 20px 15px;
+    background: linear-gradient(135deg, #e3f2fd, #f0f8ff);
+    border-radius: 15px;
+    margin-bottom: 20px;
+    border: 2px solid #b3d9f2;
+}
+
+.result-score-label {
+    color: #636e72;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.result-score-value {
+    font-size: 44px;
+    font-weight: 900;
+    color: #0984e3;
+    line-height: 1.2;
+    letter-spacing: 1px;
+    min-height: 54px;
+}
+
+.result-score-diff {
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 20px;
+    margin-top: 5px;
+}
+
+.result-compare, .result-progress {
+    margin-bottom: 15px;
+}
+
+.result-compare-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: #2d3436;
+}
+
+.result-bar {
+    height: 14px;
+    background: #dfe6e9;
+    border-radius: 7px;
+    overflow: hidden;
+    position: relative;
+}
+
+.result-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3498db, #0984e3);
+    border-radius: 7px;
+    transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.result-bar-fill.progress-green {
+    background: linear-gradient(90deg, #00b894, #27ae60);
+}
+
+.result-badge {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 15px;
+    background: linear-gradient(135deg, #fff9e6, #ffeaa7);
+    border: 2px solid #f39c12;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    animation: badgeGlow 1.5s ease-in-out infinite;
+}
+
+@keyframes badgeGlow {
+    0%, 100% { box-shadow: 0 0 0 rgba(243, 156, 18, 0.4); }
+    50% { box-shadow: 0 0 20px rgba(243, 156, 18, 0.6); }
+}
+
+.badge-icon {
+    font-size: 42px;
+    line-height: 1;
+    animation: badgeBounce 1.2s ease-in-out infinite;
+}
+
+@keyframes badgeBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+}
+
+.badge-title {
+    font-weight: 900;
+    color: #f39c12;
+    font-size: 15px;
+    margin-bottom: 2px;
+}
+
+.badge-subtitle {
+    color: #636e72;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.result-level-msg {
+    text-align: center;
+    font-weight: 700;
+    margin: 10px 0;
+    font-size: 16px;
+    min-height: 22px;
+}
+
+.result-message {
+    text-align: center;
+    font-weight: 700;
+    margin: 10px 0;
+    font-size: 15px;
+}
+
+.result-history {
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 2px dashed #dfe6e9;
+}
+
+.history-title {
+    color: #0984e3;
+    font-size: 15px;
+    margin: 0 0 10px 0;
+}
+
+.history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    border-right: 3px solid #dfe6e9;
+    transition: 0.15s;
+}
+
+.history-item:hover {
+    background: #f1f2f6;
+}
+
+.history-game {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    color: #2d3436;
+    flex: 1;
+}
+
+.history-level {
+    font-size: 10px;
+    color: #636e72;
+    background: #dfe6e9;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+.history-score {
+    font-weight: 700;
+    color: #0984e3;
+    white-space: nowrap;
+}
+
+.history-score.failed {
+    color: #d63031;
+}
+
+.result-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.btn-next, .btn-menu {
+    flex: 1;
+    margin: 0;
+    padding: 14px 10px;
+    font-size: 15px;
+}
+
+.btn-next {
+    background: #00b894;
+    font-weight: 700;
+}
+
+.btn-menu {
+    background: #b2bec3;
+    color: #2d3436;
+    font-weight: 600;
+}
+
+.btn-menu:hover:not(:disabled) {
+    background: #dfe6e9;
+}
+
+/* --- Wordhunt Stopwatch --- */
+/* ============ Wordhunt Stopwatch ============ */
+.wordhunt-stopwatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: linear-gradient(135deg, #0984e3, #6c5ce7);
+    color: white;
+    border-radius: 25px;
+    font-size: 20px;
+    font-weight: 900;
+    margin-bottom: 15px;
+    box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3);
+}
+
+.wordhunt-stopwatch.warning {
+    background: linear-gradient(135deg, #e67e22, #f39c12);
+    animation: pulse-warn 0.6s ease-in-out infinite;
+}
+
+.wordhunt-stopwatch.danger {
+    background: linear-gradient(135deg, #c0392b, #e74c3c);
+    animation: pulse-warn 0.4s ease-in-out infinite;
+}
+
+@keyframes pulse-warn {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+.history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* --- River Ranger Game (v1.2 — Canvas) --- */
+/* ============ River Ranger Game (v1.2 — Canvas) ============ */
+.river-area {
+    position: relative;
+    width: 100%;
+    height: clamp(320px, 52vh, 460px);
+    background: linear-gradient(to bottom, #74b9ff, #0984e3);
+    overflow: hidden;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.2);
+    direction: ltr;
+    contain: layout paint style;
+    touch-action: none;
+}
+
+.river-area .game-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: pointer;
+}
+
+
+/* --- Speed Match Game --- */
+/* ============ Speed Match Game ============ */
+.sm-display-box {
+    width: 180px;
+    height: 180px;
+    margin: 0 auto 20px auto;
+    background: #fff;
+    border: 6px solid #dfe6e9;
+    border-radius: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    transition: transform 0.1s;
+}
+
+.sm-display-box.pop {
+    transform: scale(1.05);
+}
+
+.sm-shape-svg {
+    width: 100px;
+    height: 100px;
+}
+
+.sm-controls {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+}
+
+.sm-btn {
+    flex: 1;
+    max-width: 160px;
+    padding: 20px 10px;
+    border-radius: 15px;
+    font-size: 16px;
+    font-weight: 800;
+    border: none;
+    cursor: pointer;
+    color: white;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    transition: transform 0.1s;
+}
+
+.sm-btn:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.sm-btn-yes {
+    background: #00b894;
+}
+
+.sm-btn-no {
+    background: #d63031;
+}
+
+.sm-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* --- Suitcase Game --- */
+/* ============ Suitcase Game ============ */
+.suitcase-container {
+    position: relative;
+    width: fit-content;
+    margin: 0 auto;
+    perspective: 1200px;
+    display: flex;
+}
+
+.suitcase-half {
+    display: grid;
+    gap: 4px;
+    background: #8e6f4e;
+    padding: 6px;
+    border-radius: 8px;
+    border: 3px solid #5c442c;
+    direction: ltr;
+    transition: transform 0.8s ease-in-out, opacity 0.8s;
+    z-index: 1;
+    backface-visibility: visible;
+}
+
+/* تنظیمات محور افقی (بالا روی پایین) */
+.suitcase-container.horizontal {
+    flex-direction: column;
+    gap: 6px;
+}
+.suitcase-container.horizontal .suitcase-a {
+    transform-origin: bottom center; /* لولا در پایین نیمه بالا */
+    z-index: 10;
+}
+.suitcase-container.horizontal .suitcase-a.folding {
+    transform: rotateX(180deg); /* تا شدن به سمت پایین */
+    opacity: 0.85;
+    box-shadow: 0 -10px 20px rgba(0,0,0,0.4);
+}
+
+/* تنظیمات محور عمودی (راست روی چپ) */
+.suitcase-container.vertical {
+    flex-direction: row;
+    gap: 6px;
+}
+.suitcase-container.vertical .suitcase-a {
+    transform-origin: left center; /* لولا در لبه چپِ نیمه راست */
+    z-index: 10;
+}
+.suitcase-container.vertical .suitcase-a.folding {
+    transform: rotateY(-180deg); /* تا شدن به سمت چپ */
+    opacity: 0.85;
+    box-shadow: 10px 0 20px rgba(0,0,0,0.4);
+}
+
+.suitcase-cell {
+    width: 50px;
+    height: 50px;
+    background: #fdf5e6;
+    border-radius: 6px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 28px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+    user-select: none;
+}
+
+.suitcase-cell:hover:not(.occupied):not(.locked) {
+    background: #e9f5ff;
+    transform: scale(1.05);
+}
+
+.suitcase-cell.occupied {
+    background: #e0e0e0;
+    cursor: not-allowed;
+}
+
+.suitcase-cell.correct {
+    background: #d4edda;
+    border: 2px solid #00b894;
+}
+
+.suitcase-cell.wrong {
+    background: #f8d7da;
+    border: 2px solid #d63031;
+    animation: shake 0.4s;
+}
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+}
+
+.suitcase-fold-line {
+    background: repeating-linear-gradient(to right, #f39c12 0, #f39c12 8px, transparent 8px, transparent 16px);
+    border-radius: 2px;
+    z-index: 5;
+}
+.suitcase-container.horizontal .suitcase-fold-line {
+    height: 4px;
+    width: 100%;
+}
+.suitcase-container.vertical .suitcase-fold-line {
+    width: 4px;
+    height: 100%;
+    background: repeating-linear-gradient(to bottom, #f39c12 0, #f39c12 8px, transparent 8px, transparent 16px);
+}
+
+/* --- Interactive Tutorial (تغییر ۲) --- */
+/* ============ Interactive Tutorial (تغییر ۲) ============ */
+.tut-guide-bubble {
+    background: linear-gradient(135deg, #e3f2fd, #f0f8ff);
+    border: 2px solid #0984e3;
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 15px;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+    color: #0984e3;
+    line-height: 1.6;
+}
+
+.tut-show-big {
+    font-size: 72px;
+    text-align: center;
+    margin: 20px 0;
+    line-height: 1.1;
+    min-height: 90px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.tut-progress {
+    text-align: center;
+    font-size: 12px;
+    color: #636e72;
+    margin-bottom: 10px;
+    font-weight: 700;
+}
+
+/* پنهان کردن جعبه‌ی قوانین متنی */
+#screen-tutorial .intro-box {
+    display: none;
+}
+
+/* استایل hint (پالس آبی روی گزینه صحیح) */
+.tut-hint-pulse {
+    animation: tutHintPulse 1.2s ease-in-out infinite;
+    position: relative;
+    z-index: 3;
+    border-color: #0984e3 !important;
+}
+@keyframes tutHintPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(9, 132, 227, 0.75); }
+    50%      { box-shadow: 0 0 0 12px rgba(9, 132, 227, 0); }
+}
+
+/* --- ShapeHunt Dense Grid (Phase 3) --- */
+/* ============ ShapeHunt Dense Grid (Phase 3) ============ */
+.grid-shapes.dense {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+}
+.grid-shapes.dense .shape-btn svg {
+    max-width: 24px;
+    max-height: 24px;
+}
+@media (max-width: 500px) {
+    .grid-shapes.dense {
+        grid-template-columns: repeat(6, 1fr);
+        gap: 3px;
+    }
+    .grid-shapes.dense .shape-btn svg {
+        max-width: 22px;
+        max-height: 22px;
+    }
+}

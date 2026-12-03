@@ -168,7 +168,7 @@ function showAddProfileModal(roleId = null) {
 
     showModal(modalTitle, modalText, [
         { 
-            text: 'ثبت و شروع ارزیابی', 
+            text: 'ثبت و شروع بازی', 
             class: 'primary', 
             action: () => {
                 const nameInput = document.getElementById('new-profile-name').value.trim();
@@ -201,16 +201,19 @@ function showAddProfileModal(roleId = null) {
 
                 appDB.profiles[newId] = newProfile;
                 appDB.activeProfileId = newId;
+                // v1.4.5: زیر ۷ سال → حالت کودک (بدون خواندن) به‌صورت خودکار
+                if (ageNum < 7) newProfile.readFreeMode = true;
+
                 state = newProfile;
+                // تم از ageGroup می‌آید؛ زیر ۷ سال همیشه child است
                 applyTheme(newProfile.ageGroup);
 
                 saveDatabase(appDB);
                 closeModal();
                 playSound('win');
 
-                // v1.4.1: پس از ثبت، مستقیم به ارزیابی اولیه می‌رویم
-                if (typeof startAssessment === 'function') startAssessment();
-                else goToMenu();
+                // v1.4.5: ثبت‌نام دیگر کاربر را مجبور به ارزیابی نمی‌کند
+                goToMenu();
             } 
         },
         { text: 'انصراف', class: 'secondary', action: closeModal }
@@ -429,7 +432,8 @@ function updateMenuDisplay() {
         else avatarEl.innerText = state.avatar;
     }
 
-    document.getElementById('menu-total-score').innerText = toFa(state.totalScore);
+    const scoreEl = document.getElementById('menu-total-score');
+    if (scoreEl) scoreEl.innerText = toFa(state.totalScore);
 
     const streakVal = document.getElementById('streak-value');
     if (streakVal) streakVal.innerText = toFa(state.streak || 0);
@@ -819,6 +823,15 @@ function startDailyWorkout() {
     startGame(dw.games[nextIndex]);
 }
 
+
+// صفحهٔ تنظیمات (v1.4.6)
+function showSettings() {
+    if (typeof loadExtraCss === 'function') loadExtraCss();
+    history.pushState({ page: 'settings' }, '');
+    showScreen('screen-settings');
+    if (typeof refreshIcons === 'function') refreshIcons();
+}
+
 function showStats() {
     if (typeof loadExtraCss === 'function') loadExtraCss();
     history.pushState({ page: 'stats' }, '');
@@ -949,6 +962,8 @@ function renderScoreTrend() {
 }
 
 function renderStatsPage() {
+    // v1.4.7: دکمهٔ ارزیابی علمی در بالای صفحهٔ سنجش شناختی
+    renderStatsAssessmentCta();
     const ageGroup = state.ageGroup || 'child';
 
     let totalLevels = 0, maxPossibleLevels = 0;
@@ -1021,6 +1036,19 @@ function renderStatsPage() {
     renderActivityChart();
     renderScoreTrend();
     refreshIcons();
+}
+
+
+// دکمهٔ ورود به ارزیابی / مشاهدهٔ پروفایل شناختی (v1.4.7)
+function renderStatsAssessmentCta() {
+    const box = document.getElementById('stats-assessment-cta');
+    if (!box) return;
+
+    const done = !!state.assessmentCompleted;
+    const label = done ? 'مشاهده پروفایل شناختی' : 'شروع ارزیابی علمی';
+    const handler = done ? 'showAssessmentResult()' : 'startAssessment()';
+
+    box.innerHTML = '<button class="asm-start-btn" type="button" onclick="' + handler + '">' + label + '</button>';
 }
 
 function renderActivityChart() {

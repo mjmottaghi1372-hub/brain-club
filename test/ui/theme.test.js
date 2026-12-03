@@ -5,10 +5,10 @@
 
 const fs = require('fs');
 const path = require('path');
-const { createContext, run, suite, test, eq, ok } = require('../_harness');
+const { createContext, run, suite, test, eq, ok , readCss } = require('../_harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const css = () => fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+const css = () => readCss();
 const html = () => fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
 function boot() { return createContext({ extraFiles: [] }); }

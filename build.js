@@ -1,6 +1,6 @@
 // =====================================================
 // build.js — مینیفای و باندل (خروجی در dist/)
-//   منبع:  js/{core,ui,games}/*.js  +  css/style.css
+//   منبع:  js/{core,ui,games}/*.js  +  css/{base,ui,games,assessment}.css
 //   خروجی: dist/app.min.js · dist/extra.min.css · dist/games/*.min.js
 //           + تزریق CSS بحرانی داخل index.html
 // اجرا: npm run build
@@ -119,7 +119,11 @@ async function buildBundle() {
     ensureDist();
 
     // ---- CSS ----
-    const srcCss = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+    // v1.4.5: CSS ماژولار — ترتیب اهمیت دارد (base → ui → games → assessment)
+    const CSS_MODULES = ['base.css', 'ui.css', 'games.css', 'assessment.css'];
+    const srcCss = CSS_MODULES
+        .map((f) => fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'))
+        .join('\n');
     const { critical, lazy } = splitCss(srcCss);
 
     const critMin = new CleanCSS({ level: 2 }).minify(critical);

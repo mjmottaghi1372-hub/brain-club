@@ -9,6 +9,7 @@ const NAV_ROUTES = {
     stats: { screen: 'screen-stats', run: () => showStats() },
     album: { screen: 'screen-album', run: () => showAlbum() },
     family: { screen: 'screen-family', run: () => showFamilyLeaderboard() },
+    settings: { screen: 'screen-settings', run: () => showSettings() },
 };
 
 // نگاشت صفحه → آیتم ناوبری
@@ -17,6 +18,7 @@ const SCREEN_TO_NAV = {
     'screen-stats': 'stats',
     'screen-album': 'album',
     'screen-family': 'family',
+    'screen-settings': 'settings',
     'screen-profile-select': 'home'
 };
 

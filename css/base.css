@@ -1,0 +1,308 @@
+/* =====================================================
+   base.css — توکن‌ها، تم‌ها، ریست، ریسپانسیو، RTL
+   منبع ماژولار — build.js این چهار فایل را به ترتیب می‌خواند
+   ===================================================== */
+
+/* --- Design Tokens (v1.3.2) --- */
+/* ================= Design Tokens (v1.3.2) ================= */
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('../lib/fonts/Vazirmatn.woff2') format('woff2-variations');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    /* ---------- رنگ (پیش‌فرض = بزرگسال) ---------- */
+    --color-primary: #0984e3;
+    --color-primary-text: #0568b8;
+    --color-secondary: #00b894;
+    --color-accent: #74b9ff;
+    --color-bg: #f1f2f6;
+    --color-surface: #ffffff;
+    --color-surface-2: #f8f9fb;
+    --color-text: #2d3436;
+    --color-text-muted: #636e72;
+    --color-border: rgba(9, 132, 227, .18);
+    --color-success: #00b894;
+    --color-danger: #d63031;
+    --color-warning: #f39c12;
+
+    /* ---------- فاصله ---------- */
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+
+    /* ---------- سایه ---------- */
+    --shadow-sm: 0 2px 6px rgba(16, 24, 40, .08);
+    --shadow-md: 0 6px 18px rgba(16, 24, 40, .12);
+    --shadow-lg: 0 16px 40px rgba(16, 24, 40, .18);
+    --shadow-glow: 0 0 0 1px rgba(9, 132, 227, .25), 0 10px 30px rgba(9, 132, 227, .35);
+
+    /* ---------- گردی گوشه ---------- */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-full: 9999px;
+
+    /* ---------- تایپوگرافی ---------- */
+    --font-xs: 12px;
+    --font-sm: 14px;
+    --font-md: 16px;
+    --font-lg: 20px;
+    --font-xl: 28px;
+    --font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+    --font-family-system: Tahoma, 'Segoe UI', Arial, sans-serif;
+
+    /* ---------- حرکت ---------- */
+    --dur-fast: 150ms;
+    --dur-base: 220ms;
+    --dur-slow: 380ms;
+    --ease-pop: cubic-bezier(.2, .9, .3, 1.4);
+    --ease-out: cubic-bezier(.16, 1, .3, 1);
+
+    /* ---------- لمس / دسترس‌پذیری ---------- */
+    --touch-min: 48px;
+
+    /* ---------- سازگاری با کد قدیمی (alias) ---------- */
+    --brand: var(--color-primary);
+    --brand-2: var(--color-secondary);
+    --surface: var(--color-surface);
+    --surface-2: var(--color-bg);
+    --text: var(--color-text);
+    --text-muted: var(--color-text-muted);
+    --shadow-1: var(--shadow-sm);
+    --app-bg: linear-gradient(150deg, #dbeafe 0%, #cfe3f7 60%, #e8eef5 100%);
+}
+
+
+/* --- تم کودک: شاد و پرانرژی --- */
+/* ================= تم کودک: شاد و پرانرژی ================= */
+html[data-theme="child"] {
+    --color-primary: #ff7a59;
+    --color-primary-text: #c2410c;
+    --color-secondary: #ee5a24;
+    --color-accent: #f9ca24;
+    --color-bg: #fff4e6;
+    --color-surface: #ffffff;
+    --color-surface-2: #fff9f0;
+    --color-border: rgba(255, 122, 89, .22);
+    --shadow-glow: 0 0 0 1px rgba(255, 122, 89, .28), 0 10px 30px rgba(255, 122, 89, .38);
+    --app-bg: linear-gradient(150deg, #ffd6a5 0%, #ffc2e2 55%, #ffb3c6 100%);
+}
+
+
+/* --- تم نوجوان: بنفش، مدرن --- */
+/* ================= تم نوجوان: بنفش، مدرن ================= */
+html[data-theme="teen"] {
+    --color-primary: #6c5ce7;
+    --color-primary-text: #4834d4;
+    --color-secondary: #4834d4;
+    --color-accent: #a29bfe;
+    --color-bg: #f3f0ff;
+    --color-surface: #ffffff;
+    --color-surface-2: #faf8ff;
+    --color-border: rgba(108, 92, 231, .22);
+    --shadow-glow: 0 0 0 1px rgba(108, 92, 231, .28), 0 10px 30px rgba(108, 92, 231, .38);
+    --app-bg: linear-gradient(150deg, #c8c2ff 0%, #b8c0ff 50%, #a8e6ff 100%);
+}
+
+
+/* --- تم بزرگسال: آرام و مینیمال --- */
+/* ================= تم بزرگسال: آرام و مینیمال ================= */
+html[data-theme="adult"] {
+    --color-primary: #0984e3;
+    --color-primary-text: #0568b8;
+    --color-secondary: #0077b6;
+    --color-accent: #74b9ff;
+    --color-bg: #f1f2f6;
+    --color-surface: #ffffff;
+    --color-surface-2: #f8f9fb;
+    --color-border: rgba(9, 132, 227, .18);
+    --shadow-glow: 0 0 0 1px rgba(9, 132, 227, .25), 0 10px 30px rgba(9, 132, 227, .32);
+    --app-bg: linear-gradient(150deg, #dbeafe 0%, #cfe3f7 60%, #e8eef5 100%);
+}
+
+* { box-sizing: border-box; }
+body {
+    font-family: var(--font-family);
+    background: var(--app-bg);
+    background-attachment: fixed;
+    color: var(--color-text);
+    margin: 0;
+    padding: var(--space-md);
+    direction: rtl;
+    text-align: right;
+    min-height: 100vh;
+}
+
+
+
+/* --- صفحهٔ خوش‌آمد (v1.3.2) --- */
+/* ================= صفحهٔ خوش‌آمد (v1.3.2) ================= */
+.welcome-title {
+    color: var(--color-primary-text);
+    margin-bottom: var(--space-sm);
+    font-size: var(--font-xl);
+    letter-spacing: -.2px;
+}
+.welcome-question {
+    font-weight: 800;
+    font-size: var(--font-lg);
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    margin: 0;
+}
+.welcome-question .stat-icon { color: var(--color-secondary); }
+.welcome-hint {
+    font-size: var(--font-xs);
+    color: var(--color-text-muted);
+    margin-top: var(--space-xs);
+}
+.profile-welcome { text-align: center; margin-bottom: var(--space-lg); }
+
+/* v1.2.1.1: صفحهٔ اول با فونت سیستم رندر می‌شود تا فونت وب
+   در مسیر رنگ‌آمیزی اولیه دانلود/اعمال نشود (LCP سریع‌تر، بدون CLS).
+   بقیهٔ اپ از Vazirmatn استفاده می‌کند. */
+#screen-profile-select,
+#screen-profile-select * {
+    font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+}
+.container {
+    max-width: 760px; margin: 0 auto; background: var(--color-surface);
+    border-radius: var(--radius-lg); padding: var(--space-lg);
+    box-shadow: var(--shadow-md);
+}
+h1 { color: var(--color-primary-text); text-align: center; margin-bottom: 5px; font-size: var(--font-xl); }
+.screen { display: none; }
+.screen.active { display: block; contain: layout style; }
+/* انیمیشن ورود فقط بعد از آماده شدن اپ (ناوبری) — نه برای رندر اولیه (LCP) */
+html.app-ready .screen.active { 
+    display: block; 
+    animation: screenFadeIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; 
+}
+
+@keyframes screenFadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+button {
+    background-color: #00b894; color: white; border: none;
+    padding: 14px 25px; font-size: 16px; border-radius: 10px;
+    cursor: pointer; display: block; margin: 18px auto;
+    transition: 0.15s; font-family: inherit; font-weight: 600;
+    min-height: 48px;
+}
+button:hover:not(:disabled) { background-color: #00cec9; transform: scale(1.03); }
+button:active:not(:disabled) { transform: scale(0.97); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.game-box {
+    background: #f1f2f6; border-radius: 15px;
+    padding: 20px; margin-top: 15px; text-align: center;
+}
+
+/* --- ریسپانسیو --- */
+/* ============ ریسپانسیو ============ */
+@media (max-width: 400px) {
+    .junior-stroop-btn { min-width: 100px; font-size: 17px; }
+    .stroop-word { font-size: 60px; }
+    .modal-card h2.win-modal-title { font-size: 22px; }
+    .tool-btn { font-size: 14px; padding: 0 8px; }
+    .domain-tab { font-size: 13px; padding: 9px 12px; }
+    .result-score-value { font-size: 36px; }
+    .result-emoji { font-size: 64px; }
+    .result-title { font-size: 19px; }
+    .result-buttons { flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, .mascot-face, .modal-card h2.win-modal-title { animation: none !important; transition: none !important; }
+}
+
+/* --- Lucide Icons --- */
+/* ============ Lucide Icons ============ */
+[data-lucide] {
+    display: inline-block;
+    vertical-align: middle;
+    width: 20px;
+    height: 20px;
+    stroke-width: 2;
+}
+
+svg.lucide {
+    stroke-width: 2;
+    vertical-align: middle;
+}
+
+/* Toolbar icon sizing */
+.tool-btn [data-lucide],
+.tool-btn svg.lucide {
+    width: 20px;
+    height: 20px;
+}
+
+/* Domain tabs */
+.domain-tab [data-lucide],
+.domain-tab svg.lucide {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.2;
+}
+
+/* Game card icons */
+
+/* Buttons in result page */
+.btn-next [data-lucide],
+.btn-next svg.lucide {
+    width: 18px;
+    height: 18px;
+    margin-left: 4px;
+}
+
+/* Album headers */
+#album-grid svg.lucide {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+/* History items */
+.history-game svg.lucide {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+/* Report game items */
+.report-game svg.lucide {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+/* Streak button */
+#streak-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+#streak-btn svg.lucide {
+    color: #e74c3c;
+    width: 16px;
+    height: 16px;
+}
+
+/* --- RTL Number Isolation --- */
+/* ============ RTL Number Isolation ============ */
+.num-isolate {
+    unicode-bidi: isolate;
+    direction: ltr;
+    display: inline-block;
+}

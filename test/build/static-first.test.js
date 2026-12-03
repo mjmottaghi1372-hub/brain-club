@@ -6,7 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { createContext, run, suite, test, eq, ok } = require('../_harness');
+const { createContext, run, suite, test, eq, ok , readCss } = require('../_harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -74,7 +74,7 @@ suite('۱.۲.۱.۱ — صفحهٔ اول استاتیک', () => {
 // =====================================================
 suite('۱.۲.۱.۱ — فونت خارج از مسیر اولیه', () => {
     test('صفحهٔ اول با فونت سیستم رندر می‌شود', () => {
-        const css = read('css/style.css');
+        const css = readCss();
         const i = css.indexOf('#screen-profile-select *');
         ok(i !== -1, 'قاعدهٔ فونت سیستم');
         const block = css.slice(i, i + 200);
@@ -91,7 +91,7 @@ suite('۱.۲.۱.۱ — فونت خارج از مسیر اولیه', () => {
     });
 
     test('@font-face با font-display: swap تعریف شده (بدون FOIT)', () => {
-        const css = read('css/style.css');
+        const css = readCss();
         const i = css.indexOf('@font-face');
         ok(i !== -1, '@font-face');
         const block = css.slice(i, i + 320);

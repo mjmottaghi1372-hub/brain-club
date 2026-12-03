@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { createContext, run, suite, test, eq, ok } = require('../_harness');
+const { createContext, run, suite, test, eq, ok , readCss, cssSize } = require('../_harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -104,7 +104,7 @@ suite('۱.۲.۱ — تقسیم CSS', () => {
         const crit = (html.match(/<style id="app-css">([\s\S]*?)<\/style>/) || [, ''])[1];
         const extra = read('dist/extra.min.css');
         const total = crit.length + extra.length;
-        const orig = size('css/style.css');
+        const orig = cssSize();
         ok(total > orig * 0.45 && total < orig * 1.05, 'نسبت منطقی: ' + total + ' vs ' + orig);
     });
 
@@ -133,7 +133,7 @@ suite('۱.۲.۱ — preload و کش', () => {
         const html = read('index.html');
         ok(html.indexOf('rel="preload"') === -1, 'هیچ preloadی نیست');
         ok(html.indexOf('rel="stylesheet"') === -1, 'هیچ CSS خارجی مسدودکننده نیست');
-        const css = read('css/style.css');
+        const css = readCss();
         ok(css.indexOf('#screen-profile-select *') !== -1, 'صفحهٔ اول با فونت سیستم');
     });
 

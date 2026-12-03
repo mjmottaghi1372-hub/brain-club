@@ -5,11 +5,11 @@
 
 const fs = require('fs');
 const path = require('path');
-const { suite, test, eq, ok } = require('../_harness');
+const { suite, test, eq, ok , readCss } = require('../_harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const css = () => read('css/style.css');
+const css = () => readCss();
 const nav = () => read('js/ui/navigation.js');
 const home = () => read('js/ui/ui-home.js');
 const html = () => read('index.html');
@@ -22,14 +22,11 @@ function blockOf(text, selector) {
 
 // =====================================================
 suite('۱.۳.۵ — حذف تکرار ناوبری در صفحهٔ اصلی', () => {
-    test('نوار ابزار فقط کنترل‌های غیرتکراری دارد', () => {
+    test('نوار ابزار صفحهٔ اصلی حذف شده است', () => {
         const h = html();
-        const start = h.indexOf('<div class="menu-toolbar">');
-        const end = h.indexOf('</div>', start);
-        const bar = h.slice(start, end);
-        eq((bar.match(/class="tool-btn"/g) || []).length, 2, 'دو دکمه (تب والدین حذف شد)');
-        ok(bar.indexOf('showStreakInfo') !== -1, 'روزهای پیاپی');
-        ok(bar.indexOf('handleReadFreeClick') !== -1, 'حالت کودک');
+        ok(h.indexOf('class="menu-toolbar"') === -1, 'بدون نوار ابزار');
+        ok(h.indexOf('id="readfree-btn"') === -1, 'حالت کودک از منو حذف شد');
+        ok(nav().indexOf('function handleReadFreeClick') !== -1, 'تابع حالت کودک نگه داشته شد');
     });
 
     test('آمار/جوایز/خانواده دیگر در نوار ابزار نیستند', () => {
@@ -41,13 +38,13 @@ suite('۱.۳.۵ — حذف تکرار ناوبری در صفحهٔ اصلی', ()
         ok(bar.indexOf('showFamilyLeaderboard()') === -1, 'خانواده حذف شد');
     });
 
-    test('نوار پایین چهار مقصد یکتاست و با نوار ابزار هم‌پوشانی ندارد', () => {
+    test('نوار پایین پنج مقصد یکتاست', () => {
         const h = html();
-        eq((h.match(/class="app-nav-item"/g) || []).length, 4, 'چهار آیتم');
-        for (const d of ['home', 'stats', 'album', 'family']) {
-            ok(h.indexOf(`data-nav="${d}"`) !== -1, d);
+        eq((h.match(/class="app-nav-item"/g) || []).length, 5, 'پنج آیتم');
+        for (const d of ['home', 'stats', 'album', 'family', 'settings']) {
+            ok(h.indexOf('data-nav="' + d + '"') !== -1, d);
         }
-        ok(h.indexOf('data-nav="parent"') === -1, 'والدین در نوار پایین نیست');
+        eq((h.match(/data-nav="settings"/g) || []).length, 1, 'تنظیمات یکتا');
     });
 
     test('«ریست» به جای امن (تنظیمات) منتقل شده', () => {

@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { suite, test, eq, ok, createContext, run } = require('../_harness');
+const { suite, test, eq, ok, createContext, run , readCss } = require('../_harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -116,17 +116,23 @@ suite('۱٫۴٫۱ — محاسبهٔ خودکار ageGroup', () => {
 
 // =====================================================
 suite('۱٫۴٫۱ — مسیر پس از ثبت پروفایل', () => {
-    test('ثبت پروفایل → ارزیابی (نه منو)', () => {
+    test('ثبت پروفایل → منو (بدون اجبار به ارزیابی)', () => {
         const src = nav();
-        ok(src.includes("if (typeof startAssessment === 'function') startAssessment();"), 'رفتن به ارزیابی');
+        // v1.4.5: ارزیابی دیگر در جریان ثبت‌نام اجباری نیست
+        ok(!src.includes("if (typeof startAssessment === 'function') startAssessment();"), 'فراخوانی ارزیابی حذف شد');
         const i = src.indexOf('createDefaultState(newId, nameInput, selectedAvatar, ageNum)');
         ok(i !== -1, 'ساخت پروفایل با سن');
-        const after = src.slice(i, i + 700);
-        ok(after.includes('startAssessment()'), 'بلافاصله ارزیابی');
-        // goToMenu فقط به‌عنوان fallback (else) مجاز است، نه مسیر اصلی
-        const elseIdx = after.indexOf('else goToMenu();');
-        ok(elseIdx !== -1, 'fallback ایمن وجود دارد');
-        ok(after.indexOf('goToMenu();') === elseIdx + 5, 'هیچ goToMenu دیگری در مسیر اصلی نیست');
+        const after = src.slice(i, i + 800);
+        ok(after.includes('goToMenu();'), 'رفتن به منو');
+        ok(after.indexOf('startAssessment()') === -1, 'هیچ ارزیابی خودکاری نیست');
+    });
+
+    test('سن زیر ۷ سال → حالت کودک خودکار', () => {
+        const src = nav();
+        ok(src.includes('if (ageNum < 7) newProfile.readFreeMode = true;'), 'فعال‌سازی readFreeMode');
+        const idx = src.indexOf('if (ageNum < 7) newProfile.readFreeMode = true;');
+        const after = src.slice(idx, idx + 300);
+        ok(after.includes('applyTheme(newProfile.ageGroup)'), 'تم کودک اعمال می‌شود');
     });
 
     test('صفحهٔ نتیجهٔ ارزیابی → هدف‌گذاری', () => {
@@ -139,7 +145,7 @@ suite('۱٫۴٫۱ — مسیر پس از ثبت پروفایل', () => {
         ok(!html().includes('id="assessment-card"'), 'HTML حذف شد');
         ok(!nav().includes('renderAssessmentCard'), 'تابع حذف شد');
         ok(!nav().includes("onclick=\"startAssessment()\""), 'دکمهٔ ارزیابی در منو نیست');
-        ok(nav().includes('ثبت و شروع ارزیابی'), 'متن دکمهٔ ثبت');
+        ok(nav().includes('ثبت و شروع بازی'), 'متن دکمهٔ ثبت');
     });
 });
 
@@ -226,7 +232,7 @@ suite('۱٫۴٫۱ — صفحهٔ هدف‌گذاری', () => {
         ok(src.includes('هنوز هدفی انتخاب نکردی'), 'متن دعوت');
         ok(src.includes('is-empty'), 'کلاس حالت خالی');
         ok(!src.includes("box.hidden = true;\n        box.innerHTML = '';"), 'دیگر مخفی نمی‌شود');
-        const css = read('css/style.css');
+        const css = readCss();
         ok(css.includes('.dash-goal.is-empty'), 'استایل حالت خالی');
         ok(css.includes('.dash-goal-cta'), 'استایل دکمه');
     });
@@ -240,7 +246,7 @@ suite('۱٫۴٫۱ — صفحهٔ هدف‌گذاری', () => {
     });
 
     test('CSS برای صفحه و نشانگر', () => {
-        const css = read('css/style.css');
+        const css = readCss();
         for (const sel of ['.goal-wrap', '.goal-card', '.goal-card-msg', '.goal-card.is-selected', '.dash-goal', '.dash-goal-msg']) {
             ok(css.includes(sel), sel);
         }

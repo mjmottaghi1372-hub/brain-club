@@ -273,4 +273,19 @@ function summary() {
     }
 }
 
-module.exports = { createContext, run, suite, test, eq, ok, reset, summary, ROOT };
+
+// v1.4.5: CSS به چهار ماژول تقسیم شده است — خواندن یکجا
+const CSS_MODULE_FILES = ['base.css', 'ui.css', 'games.css', 'assessment.css'];
+
+function readCss() {
+    return CSS_MODULE_FILES
+        .map(f => fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'))
+        .join('\n');
+}
+
+function cssSize() {
+    return CSS_MODULE_FILES
+        .reduce((sum, f) => sum + fs.statSync(path.join(ROOT, 'css', f)).size, 0);
+}
+
+module.exports = { createContext, run, suite, test, eq, ok, reset, summary, ROOT, readCss, cssSize };

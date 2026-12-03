@@ -5,11 +5,11 @@
 
 const fs = require('fs');
 const path = require('path');
-const { suite, test, eq, ok } = require('../_harness');
+const { suite, test, eq, ok , readCss } = require('../_harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const css = () => read('css/style.css');
+const css = () => readCss();
 const ui = () => read('js/ui/ui-home.js');
 const html = () => read('index.html');
 
@@ -21,12 +21,12 @@ function blockOf(text, selector) {
 
 // =====================================================
 suite('۱.۳.۴ — ناوبری دائمی', () => {
-    test('نوار ناوبری با ۴ آیتم در HTML (والدین جداگانه در نوار ابزار)', () => {
+    test('نوار ناوبری با ۵ آیتم در HTML', () => {
         const h = html();
         ok(h.indexOf('id="app-nav"') !== -1, 'app-nav');
         ok(h.indexOf('aria-label="ناوبری اصلی"') !== -1, 'aria-label');
-        eq((h.match(/class="app-nav-item"/g) || []).length, 4, 'چهار آیتم');
-        for (const dest of ['home', 'stats', 'album', 'family']) {
+        eq((h.match(/class="app-nav-item"/g) || []).length, 5, 'پنج آیتم');
+        for (const dest of ['home', 'stats', 'album', 'family', 'settings']) {
             ok(h.indexOf(`data-nav="${dest}"`) !== -1, dest);
             ok(h.indexOf(`navigateTo('${dest}')`) !== -1, dest + ' onclick');
         }
@@ -36,8 +36,8 @@ suite('۱.۳.۴ — ناوبری دائمی', () => {
         const h = html();
         const start = h.indexOf('id="app-nav"');
         const nav = h.slice(start, h.indexOf('</nav>', start));
-        eq((nav.match(/<svg/g) || []).length, 4, 'چهار SVG');
-        for (const label of ['خانه', 'آمار', 'جوایز', 'خانواده']) {
+        eq((nav.match(/<svg/g) || []).length, 5, 'پنج SVG');
+        for (const label of ['خانه', 'سنجش شناختی', 'جوایز', 'خانواده', 'تنظیمات']) {
             ok(nav.indexOf('>' + label + '<') !== -1, label);
         }
     });
@@ -82,7 +82,7 @@ suite('۱.۳.۴ — ناوبری دائمی', () => {
 
     test('لایهٔ ناوبری به دامنه‌های موجود متصل است', () => {
         const src = ui();
-        for (const fn of ['goToMenu', 'showStats', 'showAlbum', 'showFamilyLeaderboard']) {
+        for (const fn of ['goToMenu', 'showStats', 'showAlbum', 'showFamilyLeaderboard', 'showSettings']) {
             ok(src.indexOf(fn) !== -1, fn);
         }
     });
@@ -90,13 +90,14 @@ suite('۱.۳.۴ — ناوبری دائمی', () => {
 
 // =====================================================
 suite('۱.۳.۴ — داشبورد خانه', () => {
-    test('کانتینر داشبورد در صفحهٔ اصلی است', () => {
-        ok(html().indexOf('id="home-dashboard"') !== -1, 'home-dashboard');
+    test('داشبورد خانه از صفحهٔ اصلی حذف شده است', () => {
         const h = html();
-        const menu = h.indexOf('id="screen-menu"');
-        const dash = h.indexOf('id="home-dashboard"');
+        ok(h.indexOf('id="home-dashboard"') === -1, 'بدون کانتینر');
+        const resume = h.indexOf('id="dash-resume"');
+        const workout = h.indexOf('id="daily-workout-card"');
         const grid = h.indexOf('id="menu-games-grid"');
-        ok(menu < dash && dash < grid, 'بین هدر و شبکهٔ بازی‌ها');
+        ok(resume !== -1 && workout !== -1 && grid !== -1, 'هر سه موجود');
+        ok(resume < workout && workout < grid, 'ترتیب درست');
     });
 
     test('داشبورد شامل بخش‌های کلیدی است', () => {

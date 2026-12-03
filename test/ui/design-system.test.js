@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { suite, test, eq, ok } = require('../_harness');
+const { suite, test, eq, ok , readCss } = require('../_harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -20,7 +20,7 @@ function tokenValue(css, blockStart, name) {
     return m ? m[1].trim() : null;
 }
 
-const css = () => read('css/style.css');
+const css = () => readCss();
 
 // =====================================================
 suite('۱.۳.۲ — توکن‌های پایه', () => {
