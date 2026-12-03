@@ -18,6 +18,9 @@
         testRounds: 60,
         targetRate: 0.30,      // ~۳۰٪ محرک‌ها هدف
         lureRate: 0.22,        // v1.4.9: ~۲۲٪ محرک‌های فریبنده (Jaeggi)
+        blockRounds: 30,           // v1.5.7: طول هر بلوک آزمون
+        adaptiveUp: 1.5,           // d′ ≥ ۱٫۵ ⟹ رفتن به ۲-Back
+        adaptiveDown: 0.5,         // d′ < ۰٫۵ ⟹ توقف
         practicePassRatio: 0.75,   // v1.5.0: آستانهٔ قبولی تمرین
         practiceMaxRetries: 2,    // حداکثر ۳ تلاش (۱ + ۲ تکرار)
         blockSize: 20,            // v1.5.1: بلوک‌بندی آزمون
@@ -122,6 +125,8 @@
     }
 
     let timers = [];
+    let blockLevel = 1;      // v1.5.7: ۱ = بلوک ۱-Back · ۲ = بلوک ۲-Back یا پایان
+    let forceRebuild = false;
     let engineRef = null;
     let seq = [];
     let idx = 0;              // ایندکس محرک فعلی
@@ -196,19 +201,41 @@
             else { correct = true; errorType = null; }                                   // CR
 
             if (phaseOfSeq === 'practice') {
-                // v1.4.4: بازخورد فقط بر اساس عملکرد واقعی کاربر
-                if (isTarget && pressed) {
+                // v1.4.4/v1.5.7: بازخورد صریح برای «پاسخ ندادن»
+                if (!pressed) {
+                    setFeedback(isTarget
+                        ? '➖ پاسخ ندادی — این یکی تطابق بود'
+                        : '➖ پاسخ ندادی — این یکی تطابق نبود',
+                        !isTarget);
+                } else if (isTarget) {
                     setFeedback('✅ آفرین — این تطابق بود، زدنش درست بود', true);
-                } else if (isTarget && !pressed) {
-                    setFeedback('❌ این یکی با قبلی یکسان بود؛ باید «تطابق» می‌زدی', false);
-                } else if (!isTarget && pressed) {
-                    setFeedback('❌ این یکی با قبلی یکسان نبود؛ نباید می‌زدی', false);
                 } else {
-                    setFeedback('➖ درست — این یکی تطابق نبود', true);
+                    setFeedback('❌ این یکی با قبلی یکسان نبود؛ نباید می‌زدی', false);
                 }
             }
 
             idx++;
+
+            // v1.5.7: انطباقی (Jaeggi) — پس از بلوک اول، بر اساس d′ تصمیم بگیر
+            if (phaseOfSeq === 'test' && blockLevel === 1 && (idx - CFG.n) === CFG.blockRounds) {
+                let dp = 0;
+                try {
+                    const sc = (typeof AssessmentEngine !== 'undefined')
+                        ? AssessmentEngine.computeScores('n-back', engineRef.state.trials) : null;
+                    dp = (sc && typeof sc.nback_dprime === 'number') ? sc.nback_dprime : 0;
+                } catch (e) { dp = 0; }
+
+                if (dp >= CFG.adaptiveUp) {
+                    CFG.n = 2;
+                    blockLevel = 2;
+                    forceRebuild = true;
+                    if (engineRef.state) engineRef.state.testTotal += CFG.blockRounds;
+                } else {
+                    // ضعیف یا متوسط → همان ۱-Back ثبت و آزمون در ۳۰ دور تمام می‌شود
+                    blockLevel = 2;
+                }
+            }
+
             engineRef.recordTrial(rt, correct, errorType, {
                 stimulusShape: item.shape,
                 stimulusId: SHAPES[item.shape].id,
@@ -256,7 +283,8 @@
                 '<p><strong>اگر شکلِ فعلی با شکلِ <em>یک مرحله قبل</em> یکسان بود، دکمهٔ «تطابق» را بزن.</strong></p>' +
                 '<p>اگر یکسان نبود، هیچ دکمه‌ای را نزن.</p>' +
                 '<p>هر شکل نیم‌ثانیه دیده می‌شود و هر ۲ ثانیه شکل بعدی می‌آید.</p>' +
-                '<p class="asm-hint">ابتدا ۶ دور تمرین با بازخورد فوری، سپس ۶۰ دور آزمون در ۳ بلوک، بدون بازخورد.</p>';
+                '<p class="asm-hint">ابتدا ۶ دور تمرین با بازخورد فوری، سپس ۶۰ دور آزمون در ۳ بلوک، بدون بازخورد.</p>' +
+                '<p class="asm-hint">⏱ زمان تقریبی: ۴ تا ۶ دقیقه</p>';
         },
 
         buildRound: function (cfg, engine) {
@@ -267,7 +295,9 @@
             const phase = engine.state.phase;
 
             // ساخت توالی تازه در شروع نشست، فاز، یا ریست شمارنده
-            if (freshSession || phase !== phaseOfSeq || engine.state.trialIndex === 0) {
+            if (freshSession) { blockLevel = 1; forceRebuild = false; }
+            if (freshSession || phase !== phaseOfSeq || engine.state.trialIndex === 0 || forceRebuild) {
+                forceRebuild = false;
                 phaseOfSeq = phase;
                 const len = (phase === 'practice') ? CFG.practiceRounds : CFG.testRounds;
                 seq = makeSequence(len + CFG.n, CFG.n,

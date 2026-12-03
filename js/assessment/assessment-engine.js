@@ -130,6 +130,8 @@ const AssessmentEngine = (function () {
             // تصحیح log-linear برای پرهیز از نرخ‌های ۰ و ۱
             const hr = (hits + 0.5) / (nTarget + 1);
             const far = (fa + 0.5) / (nNonTarget + 1);
+            // v1.5.7: اگر کاربر هیچ پاسخی نداده (نه hit نه FA)، d′ باید ۰ باشد نه مثبت
+            const didNothing = (hits === 0 && fa === 0);
             return {
                 nback_hits: hits,
                 nback_misses: misses,
@@ -137,7 +139,7 @@ const AssessmentEngine = (function () {
                 nback_correct_rejections: cr,
                 nback_hit_rate: hr,
                 nback_false_alarm_rate: far,
-                nback_dprime: _z(hr) - _z(far),
+                nback_dprime: didNothing ? 0 : (_z(hr) - _z(far)),
                 nback_median_rt: _median(rts),
                 nback_targets: nTarget,
                 nback_nontargets: nNonTarget

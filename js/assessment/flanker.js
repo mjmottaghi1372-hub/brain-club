@@ -37,7 +37,7 @@
     practicePassRatio: CFG.practicePassRatio, practiceMaxRetries: CFG.practiceMaxRetries,
     blockSize: CFG.blockSize, restMs: CFG.restMs,
     instructionsHtml() {
-      return '<h2>توجه انتخابی</h2><p>به فلشِ وسط نگاه کنید و جهت آن را انتخاب کنید.</p><p>ابتدا ۴ دور تمرین، سپس ۴۰ دور آزمون در ۲ بلوک.</p>';
+      return '<h2>توجه انتخابی</h2><p>به فلشِ وسط نگاه کنید و جهت آن را انتخاب کنید.</p><p>ابتدا ۴ دور تمرین، سپس ۴۰ دور آزمون در ۲ بلوک.</p><p class="asm-hint">⏱ زمان تقریبی: ۴ تا ۶ دقیقه</p>';
     },
     buildRound(cfg, engine) {
       const eng = engine || engineRef;

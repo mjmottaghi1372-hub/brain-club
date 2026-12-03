@@ -1208,6 +1208,13 @@ function renderGoalOptions() {
 
 // ورود به صفحهٔ هدف‌گذاری
 function showGoalSetting() {
+    // v1.5.6: هدف‌گذاری فقط پس از ارزیابی علمی
+    if (!state.assessmentCompleted) {
+        showModal('🧠 نیاز به ارزیابی',
+            'برای انتخاب هدف و شخصی‌سازی تمرین‌ها، ابتدا باید ارزیابی علمی شناختی را انجام دهید.',
+            [{ text: 'باشه', class: 'primary', action: closeModal }]);
+        return;
+    }
     if (typeof loadExtraCss === 'function') loadExtraCss();
     history.pushState({ page: 'goal' }, '');
     showScreen('screen-goal-setting');
@@ -1254,6 +1261,17 @@ function goalLabel() {
 function startAssessment() {
     if (state.assessmentCompleted) { showAssessmentResult(); return; }
 
+    // v1.5.6: توضیح پیش از شروع ارزیابی
+    showModal('🧠 ارزیابی علمی شناختی',
+        'ارزیابی علمی شناختی شامل ۴ آزمون است (حافظه، توجه، سرعت، بازداری). این آزمون‌ها استاندارد هستند و حدود ۱۵ دقیقه طول می‌کنند.<br><br>' +
+        'برای بهترین نتیجه: در محیطی آرام و بدون مزاحمت باشید، با دقت گوش کنید و پاسخ دهید.',
+        [
+            { text: 'شروع', class: 'primary', action: () => { closeModal(); _startAssessmentFlow(); } },
+            { text: 'انصراف', class: 'secondary', action: closeModal }
+        ]);
+}
+
+function _startAssessmentFlow() {
     // v1.4.2: اگر ارزیابی نیمه‌کاره مانده، از همان ایندکس ادامه بده
     const resuming = state.assessmentStatus === 'in_progress'
         && Array.isArray(state.currentAssessmentQueue)
@@ -1550,7 +1568,9 @@ function scoreToPercent(key, sc) {
         return clamp(acc * 100 * 0.7 + speed * 0.3 - fa * 30);
     }
     if (key === 'n-back') {
-        return clamp(((sc.nback_dprime || 0) / 4) * 100);
+        // v1.5.7: d′ منفی/صفر ⟹ درصد پایین (بدون پاداش برای «کاری نکردن»)
+        const dp = (typeof sc.nback_dprime === 'number') ? sc.nback_dprime : 0;
+        return clamp((Math.max(0, dp) / 4) * 100);
     }
     if (key === 'classic-stroop' || key === 'flanker') {
         const acc = (sc.st_accuracy !== undefined ? sc.st_accuracy : sc.fl_accuracy) || 0;
