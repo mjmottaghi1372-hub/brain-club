@@ -33,9 +33,18 @@ suite('ارزیابی — موتور: استقلال از GameController', () =>
         ok(read('build.js').indexOf("'assessment/assessment-engine'") !== -1, 'BUNDLE_ORDER');
     });
 
-    test('همهٔ setTimeout خام در موتور نیست', () => {
-        ok(engineSrc().indexOf('setTimeout') === -1, 'بدون setTimeout');
-        ok(engineSrc().indexOf('setInterval') === -1, 'بدون setInterval');
+    test('هیچ setTimeout خام در زمان‌بندی محرک موتور نیست', () => {
+        const src = engineSrc();
+        // v1.5.1: تنها setTimeout مجاز، استراحت بین‌بلوکی است (بدون نیاز به دقت میلی‌ثانیه)
+        const count = (src.match(/setTimeout\s*\(/g) || []).length;
+        ok(count <= 1, 'حداکثر یک setTimeout (استراحت)');
+        if (count === 1) {
+            const at = src.indexOf('setTimeout');
+            const marker = src.lastIndexOf('v1.5.1', at);
+            ok(marker !== -1 && (at - marker) < 1500, 'تنها استفاده داخل بلوک استراحت است');
+        }
+        ok(src.indexOf('setInterval') === -1, 'بدون setInterval');
+        ok(src.indexOf('deps.now') !== -1, 'زمان‌بندی محرک با deps.now است');
     });
 });
 
@@ -273,19 +282,6 @@ suite('ارزیابی — محاسبهٔ نمرات', () => {
         eq(r.corsi_trials, 5, 'تعداد');
     });
 
-    test('دقت Day-Night', () => {
-        const r = run(ctx, `
-            AssessmentEngine.computeScores('day-night-stroop', [
-                { isPractice:false, correct:true,  rtMs: 700 },
-                { isPractice:false, correct:true,  rtMs: 900 },
-                { isPractice:false, correct:false, errorType:'wrong_button', rtMs: 800 },
-                { isPractice:false, correct:false, errorType:'timeout', rtMs: null }
-            ])
-        `);
-        eq(r.dn_accuracy, 0.5, '۵۰٪');
-        eq(r.dn_timeouts, 1, 'timeout');
-        eq(r.dn_errors, 1, 'خطا');
-    });
 });
 
 // =====================================================

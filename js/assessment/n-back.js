@@ -15,8 +15,13 @@
         stimMs: 500,           // مدت نمایش محرک
         soaMs: 2000,           // onset → onset
         practiceRounds: 6,     // ⛔ ثبت نمی‌شود
-        testRounds: 24,
+        testRounds: 60,
         targetRate: 0.30,      // ~۳۰٪ محرک‌ها هدف
+        lureRate: 0.22,        // v1.4.9: ~۲۲٪ محرک‌های فریبنده (Jaeggi)
+        practicePassRatio: 0.75,   // v1.5.0: آستانهٔ قبولی تمرین
+        practiceMaxRetries: 2,    // حداکثر ۳ تلاش (۱ + ۲ تکرار)
+        blockSize: 20,            // v1.5.1: بلوک‌بندی آزمون
+        restMs: 20000,            // استراحت بین‌بلوکی
         feedbackMs: 600
     };
 
@@ -33,21 +38,73 @@
     // -------------------------------------------------
     function makeSequence(len, n, rate, rng) {
         const r = rng || Math.random;
+        const lureRate = (rate >= 0.45) ? 0.20 : CFG.lureRate;   // تمرین: فریب کمتر
+
+        const trials = Math.max(0, len - n);
+        const nTargets = Math.round(trials * rate);              // دقیقاً ۳۰٪
+        const nLures = Math.min(Math.round(trials * lureRate), trials - nTargets);
+
+        // v1.4.9: نقشهٔ نقش‌ها (هدف/فریب/خنثی) از پیش تعیین و درهم‌ریزی می‌شود
+        const plan = [];
+        for (let k = 0; k < nTargets; k++) plan.push('target');
+        for (let k = 0; k < nLures; k++) plan.push('lure');
+        while (plan.length < trials) plan.push('neutral');
+        for (let i = plan.length - 1; i > 0; i--) {
+            const j = Math.floor(r() * (i + 1));
+            const t = plan[i]; plan[i] = plan[j]; plan[j] = t;
+        }
+
         const seq = [];
         for (let i = 0; i < len; i++) {
-            let shape;
-            if (i >= n && r() < rate) {
-                shape = seq[i - n].shape;                       // هدف مصنوعی
-            } else {
-                const prev = (i >= n) ? seq[i - n].shape : -1;
-                const pool = [];
-                for (let k = 0; k < SHAPES.length; k++) {
-                    if (k !== prev) pool.push(k);               // پرهیز از هدف ناخواسته
-                }
-                if (!pool.length) for (let k = 0; k < SHAPES.length; k++) pool.push(k);
-                shape = pool[Math.floor(r() * pool.length)];
+            if (i < n) {
+                // محرک‌های آغازین (prime) همیشه غیرهدف
+                seq.push({ shape: Math.floor(r() * SHAPES.length), isTarget: false, isLure: false });
+                continue;
             }
-            seq.push({ shape: shape, isTarget: i >= n && shape === seq[i - n].shape });
+
+            let kind = plan[i - n] || 'neutral';
+            const prevN = seq[i - n].shape;
+
+            // شکل‌های ممنوع: هدف ناخواسته (n) و فریب ناخواسته (n-1 / n+1)
+            const forbid = {};
+            forbid[prevN] = true;
+            const offsets = [n - 1, n + 1];
+            for (let oi = 0; oi < offsets.length; oi++) {
+                const off = offsets[oi];
+                if (off >= 1 && i - off >= 0) forbid[seq[i - off].shape] = true;
+            }
+
+            let shape = -1, isLure = false;
+
+            if (kind === 'target') {
+                shape = prevN;                                   // برابر با n مرحله قبل
+            } else if (kind === 'lure') {
+                const cands = [];
+                for (let oi = 0; oi < offsets.length; oi++) {
+                    const off = offsets[oi];
+                    if (off >= 1 && i - off >= 0 && seq[i - off].shape !== prevN) {
+                        cands.push(seq[i - off].shape);          // برابر با n-1 یا n+1، نه n
+                    }
+                }
+                if (cands.length) {
+                    shape = cands[Math.floor(r() * cands.length)];
+                    isLure = true;
+                } else {
+                    kind = 'neutral';                            // فریب ممکن نشد → خنثی
+                }
+            }
+
+            if (shape === -1) {
+                const pool = [];
+                for (let k = 0; k < SHAPES.length; k++) if (!forbid[k]) pool.push(k);
+                if (!pool.length) {
+                    for (let k = 0; k < SHAPES.length; k++) if (k !== prevN) pool.push(k);
+                }
+                shape = pool[Math.floor(r() * pool.length)];
+                isLure = false;
+            }
+
+            seq.push({ shape: shape, isTarget: shape === prevN, isLure: isLure });
         }
         return seq;
     }
@@ -156,6 +213,7 @@
                 stimulusShape: item.shape,
                 stimulusId: SHAPES[item.shape].id,
                 isTarget: isTarget,
+                isLure: !!item.isLure,      // v1.4.9: فریبنده — هدف نیست
                 n: CFG.n,
                 responded: pressed
             });
@@ -188,6 +246,8 @@
         name: 'حافظهٔ پویا',
         ownFeedback: true,     // v1.4.4: بازخورد را خود بازی می‌دهد
         practiceRounds: CFG.practiceRounds,
+        practicePassRatio: CFG.practicePassRatio, practiceMaxRetries: CFG.practiceMaxRetries,
+        blockSize: CFG.blockSize, restMs: CFG.restMs,
         testRounds: CFG.testRounds,
 
         instructionsHtml: function () {
@@ -196,7 +256,7 @@
                 '<p><strong>اگر شکلِ فعلی با شکلِ <em>یک مرحله قبل</em> یکسان بود، دکمهٔ «تطابق» را بزن.</strong></p>' +
                 '<p>اگر یکسان نبود، هیچ دکمه‌ای را نزن.</p>' +
                 '<p>هر شکل نیم‌ثانیه دیده می‌شود و هر ۲ ثانیه شکل بعدی می‌آید.</p>' +
-                '<p class="asm-hint">ابتدا ۶ دور تمرین با بازخورد فوری، سپس ۲۴ دور آزمون بدون بازخورد.</p>';
+                '<p class="asm-hint">ابتدا ۶ دور تمرین با بازخورد فوری، سپس ۶۰ دور آزمون در ۳ بلوک، بدون بازخورد.</p>';
         },
 
         buildRound: function (cfg, engine) {

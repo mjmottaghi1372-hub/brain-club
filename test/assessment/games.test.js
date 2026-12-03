@@ -11,10 +11,9 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 
 const GAMES = [
-    { file: 'js/assessment/corsi.js', key: 'corsi', domain: 'working_memory', practice: 2, rounds: 8 },
-    { file: 'js/assessment/simple-rt.js', key: 'srt', domain: 'processing_speed', practice: 3, rounds: 16 },
-    { file: 'js/assessment/n-back.js', key: 'n-back', domain: 'working_memory', practice: 6, rounds: 24 },
-    { file: 'js/assessment/day-night-stroop.js', key: 'day-night-stroop', domain: 'attention', practice: 3, rounds: 12 }
+    { file: 'js/assessment/corsi.js', key: 'corsi', domain: 'working_memory', practice: 2, rounds: 14 },
+    { file: 'js/assessment/simple-rt.js', key: 'srt', domain: 'processing_speed', practice: 3, rounds: 60 },
+    { file: 'js/assessment/n-back.js', key: 'n-back', domain: 'working_memory', practice: 6, rounds: 60 }
 ];
 
 // =====================================================
@@ -126,58 +125,11 @@ suite('ارزیابی — N-Back', () => {
 
     test('۶ دور تمرین و ۲۴ دور آزمون', () => {
         ok(src().includes('practiceRounds: 6'), '۶ تمرین');
-        ok(src().includes('testRounds: 24'), '۲۴ آزمون');
+        ok(src().includes('testRounds: 60'), '۲۴ آزمون');
     });
 });
 
 // =====================================================
-suite('ارزیابی — Day-Night Stroop', () => {
-    const src = () => read('js/assessment/day-night-stroop.js');
-    const { createContext, run } = require('../_harness');
-    const ctx = createContext({ ageGroup: 'child' });
-    run(ctx, src());
-
-    test('نقشهٔ معکوس: خورشید → شب و ماه → روز', () => {
-        const r = run(ctx, `({ sun: window.dayNightSession.CARDS.sun.answer, moon: window.dayNightSession.CARDS.moon.answer })`);
-        eq(r.sun, 'night', 'خورشید → شب');
-        eq(r.moon, 'day', 'ماه → روز');
-    });
-
-    test('پنجرهٔ پاسخ ۲۰۰۰ms', () => {
-        ok(src().includes('responseWindowMs: 2000'), '۲۰۰۰ms');
-    });
-
-    test('دستهٔ محرک‌ها متوازن و بدون ۳ تکرار پشت‌سرهم', () => {
-        const r = run(ctx, `
-            (() => {
-                for (let k = 0; k < 50; k++) {
-                    const deck = window.dayNightSession.buildDeck(12);
-                    if (deck.length !== 12) return 'len';
-                    // بیش از ۲ تکرار پشت‌سرهم ممنوع
-                    for (let i = 2; i < deck.length; i++) {
-                        if (deck[i] === deck[i-1] && deck[i] === deck[i-2]) return 'run3';
-                    }
-                    const suns = deck.filter(x => x === 'sun').length;
-                    if (Math.abs(suns - (12 - suns)) > 1) return 'unbalanced:' + suns;
-                }
-                return 'ok';
-            })()
-        `);
-        eq(r, 'ok', 'توزیع سالم');
-    });
-
-    test('۳ دور تمرین و ۱۲ دور آزمون', () => {
-        ok(src().includes('practiceRounds: 3'), '۳ تمرین');
-        ok(src().includes('testRounds: 12'), '۱۲ آزمون');
-    });
-
-    test('خطاها: wrong_button و timeout', () => {
-        const s = src();
-        ok(s.includes("'wrong_button'"), 'دکمهٔ اشتباه');
-        ok(s.includes("'timeout'"), 'بی‌پاسخ');
-    });
-});
-
 // =====================================================
 suite('ارزیابی — Corsi و SRT', () => {
     const { createContext, run } = require('../_harness');
@@ -229,7 +181,7 @@ suite('ارزیابی — Corsi و SRT', () => {
 });
 
 // =====================================================
-suite('ارزیابی — استروپ کلاسیک و فلنکر (v1.4.3)', () => {
+suite('ارزیابی — فلنکر (v1.4.3)', () => {
     const { createContext, run } = require('../_harness');
 
     function mkCtx(gameFile) {
@@ -241,12 +193,10 @@ suite('ارزیابی — استروپ کلاسیک و فلنکر (v1.4.3)', () 
         return c;
     }
 
-    const stroopCtx = mkCtx('js/assessment/classic-stroop.js');
     const flankerCtx = mkCtx('js/assessment/flanker.js');
 
     // ---------- قرارداد فایل ----------
     for (const g of [
-        { file: 'js/assessment/classic-stroop.js', key: 'classic-stroop' },
         { file: 'js/assessment/flanker.js', key: 'flanker' }
     ]) {
         test(g.key + ': فایل و قرارداد', () => {
@@ -268,35 +218,20 @@ suite('ارزیابی — استروپ کلاسیک و فلنکر (v1.4.3)', () 
             ok(src.indexOf('clock.cancel') !== -1, 'clock.cancel');
         });
 
-        test(g.key + ': ۴ تمرین / ۱۶ آزمون / پنجرهٔ ۲۰۰۰ms', () => {
+        test(g.key + ': ۴ تمرین / ۴۰ آزمون (فلنکر) / ۱۶ (استروپ) / پنجرهٔ ۱۵۰۰ms (فلنکر) / ۲۰۰۰ms (استروپ)', () => {
             const src = read(g.file);
             ok(src.indexOf('practiceRounds: 4') !== -1, '۴ تمرین');
-            ok(src.indexOf('testRounds: 16') !== -1, '۱۶ آزمون');
-            ok(src.indexOf('responseWindowMs: 2000') !== -1, '۲۰۰۰ms');
+            const tr = (g.key === 'flanker') ? 'testRounds: 40' : 'testRounds: 16';
+            ok(src.indexOf(tr) !== -1, (g.key === 'flanker' ? '۴۰ آزمون' : '۱۶ آزمون'));
+            const win = (g.key === 'flanker') ? 'responseWindowMs: 1500' : 'responseWindowMs: 2000';
+            ok(src.indexOf(win) !== -1, (g.key === 'flanker' ? '۱۵۰۰ms' : '۲۰۰۰ms'));
         });
     }
 
-    test('هر دو در رجیستری موتور ثبت شده‌اند', () => {
-        eq(run(stroopCtx, 'AssessmentEngine.registry.has("classic-stroop")'), true, 'classic-stroop ثبت شد');
+    test('فلنکر در رجیستری موتور ثبت شده است', () => {
         eq(run(flankerCtx, 'AssessmentEngine.registry.has("flanker")'), true, 'flanker ثبت شد');
     });
-
     // ---------- منطق استروپ ----------
-    test('استروپ: هم‌خوان/ناهم‌خوان و تفاوت کلمه و جوهر', () => {
-        const src = '(() => { const g = AssessmentEngine.registry.get("classic-stroop"); let inc = 0, con = 0, bad = 0; for (let i = 0; i < 400; i++) { const r = g.buildRound(); if (r.isCongruent) { con++; if (r.ink.name !== r.word) bad++; } else { inc++; if (r.ink.name === r.word) bad++; if (!r.ink.id || !r.ink.hex) bad++; } } return { inc, con, bad }; })()';
-        const r = run(stroopCtx, src);
-        ok(r.con > 100, 'هم‌خوان تولید شد: ' + r.con);
-        ok(r.inc > 100, 'ناهم‌خوان تولید شد: ' + r.inc);
-        eq(r.bad, 0, 'هیچ دور ناسازگاری نبود');
-    });
-
-    test('استروپ: چهار رنگ تعریف شده', () => {
-        const src = read('js/assessment/classic-stroop.js');
-        for (const name of ['قرمز', 'آبی', 'سبز', 'زرد']) {
-            ok(src.indexOf(name) !== -1, name);
-        }
-    });
-
     // ---------- منطق فلنکر ----------
     test('فلنکر: جهت مرکزی و فلنکرها', () => {
         const src = '(() => { const g = AssessmentEngine.registry.get("flanker"); let con = 0, inc = 0, bad = 0; for (let i = 0; i < 400; i++) { const r = g.buildRound(); if (r.direction !== "left" && r.direction !== "right") bad++; if (r.isCongruent) { con++; if (r.flankerDir !== r.direction) bad++; } else { inc++; if (r.flankerDir === r.direction) bad++; } } return { con, inc, bad }; })()';
@@ -307,26 +242,6 @@ suite('ارزیابی — استروپ کلاسیک و فلنکر (v1.4.3)', () 
     });
 
     // ---------- ثبت RT ----------
-    test('استروپ: RT و درستی با دقت صدم میلی‌ثانیه', () => {
-        const src = '(() => { let fake = 1000; const g = AssessmentEngine.registry.get("classic-stroop"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ word: "قرمز", ink: { id: "red", hex: "#e74c3c", name: "قرمز" }, isCongruent: true }, e); fake = 1450.5; window._stroopAns("red"); const t = e.state.trials.slice(-1)[0]; return { rt: t.rtMs, correct: t.correct, con: t.isCongruent }; })()';
-        const r = run(stroopCtx, src);
-        eq(r.rt, 450.5, 'RT = 450.5ms');
-        eq(r.correct, true, 'پاسخ درست');
-        eq(r.con, true, 'isCongruent ثبت شد');
-    });
-
-    test('استروپ: پاسخ غلط و بی‌پاسخ هر دو نادرست‌اند', () => {
-        const wrongSrc = '(() => { let fake = 500; const g = AssessmentEngine.registry.get("classic-stroop"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ word: "قرمز", ink: { id: "red", hex: "#e74c3c", name: "قرمز" }, isCongruent: false }, e); fake = 900; window._stroopAns("blue"); const t = e.state.trials.slice(-1)[0]; return { correct: t.correct, err: t.errorType }; })()';
-        const w = run(stroopCtx, wrongSrc);
-        eq(w.correct, false, 'غلط');
-        eq(w.err, 'wrong_button', 'نوع خطا');
-
-        const noSrc = '(() => { let fake = 500; const g = AssessmentEngine.registry.get("classic-stroop"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ word: "آبی", ink: { id: "blue", hex: "#3498db", name: "آبی" }, isCongruent: true }, e); fake = 2500; window._stroopAns(null); const t = e.state.trials.slice(-1)[0]; return { correct: t.correct, err: t.errorType, rt: t.rtMs }; })()';
-        const n = run(stroopCtx, noSrc);
-        eq(n.correct, false, 'بی‌پاسخ = نادرست');
-        ok(n.rt >= 2000, 'RT پنجرهٔ کامل: ' + n.rt);
-    });
-
     test('فلنکر: RT و درستی جهت', () => {
         const okSrc = '(() => { let fake = 1000; const g = AssessmentEngine.registry.get("flanker"); const e = AssessmentEngine.create({ game: g, deps: { now: () => fake } }); e.start(); e.beginTest(); g.cleanup(); g.renderRound({ direction: "left", flankerDir: "right", isCongruent: false }, e); fake = 1620.25; window._flankerAns("left"); const t = e.state.trials.slice(-1)[0]; return { rt: t.rtMs, correct: t.correct, con: t.isCongruent }; })()';
         const a = run(flankerCtx, okSrc);
@@ -341,20 +256,11 @@ suite('ارزیابی — استروپ کلاسیک و فلنکر (v1.4.3)', () 
     });
 
     // ---------- نمرات ----------
-    test('computeScores برای هر دو بازی نمره تولید می‌کند', () => {
-        const src = '(() => { const trials = [ { isPractice: false, correct: true, rtMs: 600, isCongruent: true }, { isPractice: false, correct: true, rtMs: 700, isCongruent: true }, { isPractice: false, correct: true, rtMs: 900, isCongruent: false }, { isPractice: false, correct: false, rtMs: 800, isCongruent: false } ]; const st = AssessmentEngine.computeScores("classic-stroop", trials); const fl = AssessmentEngine.computeScores("flanker", trials); return { st, fl }; })()';
-        const r = run(stroopCtx, src);
-        eq(r.st.st_accuracy, 0.75, 'دقت استروپ');
-        eq(r.st.st_median_rt, 700, 'میانهٔ RT صحیح‌ها');
-        eq(r.st.st_interference_ms, 250, 'اثر تداخل = ۹۰۰ منهای ۶۵۰');
-        eq(r.fl.fl_accuracy, 0.75, 'دقت فلنکر');
-        ok(typeof r.fl.fl_trials === 'number', 'تعداد فلنکر');
-    });
-
-    test('نگاشت درصد در navigation.js اضافه شده', () => {
-        const nav = read('js/ui/navigation.js');
-        ok(nav.indexOf("key === 'classic-stroop'") !== -1, 'نگاشت اضافه شد');
-        ok(nav.indexOf('fl_accuracy') !== -1, 'فیلد فلنکر');
+    test('computeScores برای فلنکر نمره تولید می‌کند', () => {
+        const src = '(() => { const trials = [ { isPractice: false, correct: true, rtMs: 600, isCongruent: true }, { isPractice: false, correct: true, rtMs: 700, isCongruent: true }, { isPractice: false, correct: true, rtMs: 900, isCongruent: false }, { isPractice: false, correct: false, rtMs: 800, isCongruent: false } ]; return AssessmentEngine.computeScores("flanker", trials); })()';
+        const r = run(flankerCtx, src);
+        eq(r.fl_accuracy, 0.75, 'دقت فلنکر');
+        ok(typeof r.fl_trials === 'number', 'تعداد فلنکر');
     });
 });
 
@@ -363,7 +269,7 @@ suite('ارزیابی — رفع باگ‌های UX (v1.4.4)', () => {
     const { createContext, run } = require('../_harness');
 
     const nav = () => read('js/ui/navigation.js');
-    const css = () => read('css/style.css');
+    const css = () => ['base','ui','games','assessment'].map(n => read('css/' + n + '.css')).join('\n');
 
     // ---------- ۱) بنر ارزیابی نیمه‌کاره ----------
     test('بنر ادامهٔ ارزیابی در HTML و JS', () => {
@@ -391,10 +297,11 @@ suite('ارزیابی — رفع باگ‌های UX (v1.4.4)', () => {
         ok(blk.indexOf('position: absolute') === -1, 'بدون موقعیت مطلق');
     });
 
-    test('Corsi: چیدمان ۹ خانه و بدون موقعیت درون‌خطی', () => {
+    test('Corsi: چیدمان نامنظم ۹ بلوک با مختصات درصدی', () => {
         const src = read('js/assessment/corsi.js');
-        ok(src.indexOf('const LAYOUT = [0, 1, 2, 3, 4, 5, 6, 7, 8]') !== -1, 'شبکهٔ ۳×۳');
-        ok(src.indexOf('inset-inline-start') === -1, 'بدون استایل موقعیت');
+        eq((src.match(/\{ top: \d+, left: \d+ \}/g) || []).length, 9, '۹ مختصات');
+        ok(src.indexOf('position:absolute') !== -1, 'موقعیت مطلق');
+        ok(src.indexOf('aspect-ratio:1/1') !== -1, 'بستر مربع');
     });
 
     test('Corsi: رفع درِیفت زمان‌بندی (تأخیر ثابت نسبی)', () => {
@@ -417,7 +324,7 @@ suite('ارزیابی — رفع باگ‌های UX (v1.4.4)', () => {
         const src = read('js/assessment/simple-rt.js');
         ok(src.indexOf('stimMs: 500') !== -1, 'نمایش ۵۰۰ms');
         ok(src.indexOf('goRatio: 0.7') !== -1, '۷۰٪ Go');
-        ok(src.indexOf('testRounds: 16') !== -1, '۱۶ آزمون');
+        ok(src.indexOf('testRounds: 60') !== -1, '۶۰ آزمون');
         ok(src.indexOf('delayMinMs: 1000') !== -1 && src.indexOf('delayMaxMs: 3000') !== -1, 'تأخیر ۱–۳ ثانیه');
     });
 
@@ -429,10 +336,11 @@ suite('ارزیابی — رفع باگ‌های UX (v1.4.4)', () => {
         ok(src.indexOf('is-go') !== -1 && src.indexOf('is-nogo') !== -1, 'کلاس‌های ظاهری');
     });
 
-    test('SRT: کلیک در فاصلهٔ انتظار نادیده گرفته می‌شود', () => {
+    test('SRT: کلیک پیش از محرک به‌عنوان premature ثبت می‌شود', () => {
         const src = read('js/assessment/simple-rt.js');
-        ok(src.indexOf('if (!stimulusOn) return;') !== -1, 'بازگشت بدون جریمه');
-        ok(src.indexOf("'premature'") !== -1, 'premature فقط برای RT غیرممکن');
+        ok(src.indexOf("recordTrial(0, false, 'premature'") !== -1, 'ثبت premature');
+        ok(src.indexOf('if (!stimulusOn) return;') === -1, 'گارد قدیمی حذف شد');
+        ok(src.indexOf('premature: true') !== -1, 'پرچم extra');
     });
 
     test('SRT: نمرات Go/No-Go در موتور', () => {

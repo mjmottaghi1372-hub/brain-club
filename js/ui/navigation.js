@@ -1363,8 +1363,44 @@ function runAssessmentSession(game, key) {
                     if (fb) { fb.innerText = ''; fb.className = 'asm-feedback'; }
                 }, 900);
             },
-            onPhase: function (phase) { renderAssessmentPhase(phase, game, box); },
-            onEnd: function (res) { finishAssessmentGame(key, res.scores); }
+            onPhase: function (phase, meta) { renderAssessmentPhase(phase, game, box, meta); },
+            onEnd: function (res) {
+                // v1.5.2: گزارش پایان تسک + ذخیره در تاریخچه
+                const taskKey = res.key || key;
+                // v1.5.4: اگر کاربر در تمرین خارج شده، آزمونی ثبت نشده است
+                const testTrials = (res.trials || []).filter(function (t) { return !t.isPractice; });
+                if (testTrials.length === 0) {
+                    console.warn('[Debrief] no test trials — user aborted in practice');
+                    finishAssessmentGame(key, res.scores);
+                    return;
+                }
+                let summary = null;
+                try {
+                    summary = (window.Debrief && res.trials)
+                        ? window.Debrief.computeSummary(taskKey, res.trials) : null;
+                    if (summary) {
+                        if (!Array.isArray(state.assessmentHistory)) state.assessmentHistory = [];
+                        state.assessmentHistory.push({
+                            taskKey: taskKey,
+                            date: new Date().toISOString(),
+                            summary: summary
+                        });
+                        if (typeof saveDatabase === 'function') saveDatabase(state);
+                    }
+                } catch (e) {
+                    console.warn('[Debrief] computeSummary failed for', taskKey, e);
+                    summary = null;
+                }
+
+                if (summary) {
+                    showDebriefOverlay(taskKey, summary, function () {
+                        finishAssessmentGame(key, res.scores);
+                    });
+                } else {
+                    console.warn('[Debrief] summary is null for', taskKey, res.trials);
+                    finishAssessmentGame(key, res.scores);
+                }
+            }
         }
     });
 
@@ -1372,7 +1408,44 @@ function runAssessmentSession(game, key) {
     engineApi.start();
 }
 
-function renderAssessmentPhase(phase, game, box) {
+function renderAssessmentPhase(phase, game, box, meta) {
+    // v1.5.4: فاز instructions — کارت توضیح باید همیشه دیده شود
+    if (phase === 'instructions') {
+        if (box) {
+            box.hidden = false;
+            if (game && typeof game.instructionsHtml === 'function') {
+                box.innerHTML = '<div class="asm-instr-card">' +
+                    game.instructionsHtml() +
+                    '<button class="asm-start-btn" type="button" onclick="window.__asmStartPractice()">شروع تمرین</button>' +
+                    '</div>';
+            }
+        }
+        return;
+    }
+    if (phase === 'practice-retry') {
+        // v1.5.0/v1.5.4: دقت تمرین کافی نبود → موتور خودش دور تازه را می‌سازد
+        if (box) box.hidden = true;
+        const fb = document.getElementById('asm-feedback');
+        if (fb) {
+            const pct = (meta && typeof meta.accuracy === 'number')
+                ? toFa(Math.round(meta.accuracy * 100)) + '٪' : '';
+            fb.innerText = 'دقت تمرین ' + pct + ' بود — دوباره با دقت انجام بده';
+            fb.className = 'asm-feedback bad';
+        }
+        return;
+    }
+    if (phase === 'practiceAborted') {
+        // v1.5.0: تلاش‌های تمرین تمام شد → انتخاب کاربر
+        if (!box) return;
+        box.hidden = false;
+        box.innerHTML = '<div class="asm-instr-card">' +
+            '<h2>تمرین کافی نبود</h2>' +
+            '<p>دقت شما در تمرین به حد قبولی نرسید. می‌توانید با آگاهی ادامه دهید یا از ارزیابی خارج شوید.</p>' +
+            '<button class="asm-start-btn" type="button" onclick="window.__asmContinueAfterPractice()">ادامه به آزمون</button>' +
+            '<button class="asm-start-btn" type="button" onclick="window.__asmQuitAfterPractice()">خروج از ارزیابی</button>' +
+            '</div>';
+        return;
+    }
     if (phase === 'ready') {
         if (!box) return;
         box.hidden = false;
@@ -1387,6 +1460,32 @@ function renderAssessmentPhase(phase, game, box) {
         if (box) box.hidden = true;
     }
 }
+
+// v1.5.0: تصمیم کاربر پس از شکست تمرین
+window.__asmContinueAfterPractice = function () {
+    const e = window.__assessmentEngine;
+    if (!e) return;
+    const box = document.getElementById('asm-instructions');
+    if (box) box.hidden = true;
+    playSound('click');
+    e.beginTest();
+};
+
+// v1.5.0/v1.5.4: تلاش مجدد تمرین
+window.__asmRetryPractice = function () {
+    const e = window.__assessmentEngine;
+    if (!e) return;
+    const box = document.getElementById('asm-instructions');
+    if (box) box.hidden = true;
+    playSound('click');
+    e.beginPractice();
+};
+
+window.__asmQuitAfterPractice = function () {
+    const e = window.__assessmentEngine;
+    if (!e) return;
+    e.end('aborted');
+};
 
 window.__asmStartPractice = function () {
     const e = window.__assessmentEngine;
@@ -1457,12 +1556,66 @@ function scoreToPercent(key, sc) {
         const speed = Math.max(0, (1400 - rt) / 1400) * 20;
         return clamp(acc * 100 * 0.8 + speed);
     }
-    if (key === 'day-night-stroop') {
-        const acc = (sc.dn_accuracy || 0) * 100;
-        const speedBonus = sc.dn_median_rt ? Math.max(0, (2000 - sc.dn_median_rt) / 2000) * 15 : 0;
-        return clamp(acc * 0.85 + speedBonus);
-    }
     return 0;
+}
+
+// v1.5.2: نمایش گزارش پایان تسک (debrief)
+function showDebriefOverlay(taskKey, summary, onContinue) {
+    const titles = { 'corsi': 'حافظهٔ کاری فضایی', 'flanker': 'توجه انتخابی', 'n-back': 'حافظهٔ کاری', 'srt': 'کنترل بازداری' };
+    function pct(x) { return (x == null) ? '—' : Math.round(x * 100) + '٪'; }
+    function ms(x) { return (x == null) ? '—' : Math.round(x) + 'ms'; }
+    function row(label, value, hint) {
+        return '<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.15)">' +
+            '<span>' + label + '</span><span style="font-weight:700">' + value + '</span></div>' +
+            (hint ? '<div style="font-size:0.85em;opacity:0.7;padding:2px 0 10px">' + hint + '</div>' : '');
+    }
+
+    let body = '';
+    if (taskKey === 'corsi') {
+        body += row('بالاترین span', summary.spanFinal == null ? '—' : summary.spanFinal);
+        body += row('دقت', pct(summary.accuracy));
+    } else if (taskKey === 'flanker') {
+        body += row('دقت', pct(summary.accuracy));
+        body += row('سرعت هم‌خوان', ms(summary.rtCongruent));
+        body += row('سرعت ناهم‌خوان', ms(summary.rtIncongruent));
+        body += row('اثر تداخل', ms(summary.flankerEffect), 'عدد کمتر = کنترل توجه بهتر');
+    } else if (taskKey === 'n-back') {
+        body += row('دقت', pct(summary.accuracy));
+        body += row('هدف درست', summary.targetHits);
+        body += row('هدف از دست رفته', summary.targetMisses);
+        body += row('خطای Lure', summary.lureErrors, 'Lure = محرک فریبنده');
+    } else if (taskKey === 'srt') {
+        body += row('دقت Go', pct(summary.accuracyGo));
+        body += row('دقت No-Go', pct(summary.accuracyNoGo));
+        body += row('سرعت Go', ms(summary.rtGo));
+        body += row('پاسخ زودهنگام', summary.prematureCount);
+    }
+
+    // v1.5.3: overlay مستقل از صحنهٔ ارزیابی (حتی بعد از پایان زودهنگام دیده می‌شود)
+    const overlay = document.createElement('div');
+    overlay.id = 'asm-debrief-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;' +
+        'background:rgba(0,0,0,0.7);padding:20px;';
+
+    const card = document.createElement('div');
+    card.className = 'asm-instr-card';
+    card.style.cssText = 'max-width:420px;width:100%;max-height:85vh;overflow:auto;background:#fff;color:#222;' +
+        'border-radius:16px;padding:24px;text-align:right;';
+    card.innerHTML = '<h2 style="margin:0 0 8px">نتیجهٔ آزمون — ' + (titles[taskKey] || taskKey) + '</h2>' +
+        '<div style="margin:12px 0">' + body + '</div>' +
+        '<button class="asm-start-btn" type="button" id="asm-debrief-continue">ادامه</button>';
+
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+
+    const btn = document.getElementById('asm-debrief-continue');
+    console.log('[Debrief] showing for', taskKey, summary);
+    if (btn) {
+        btn.addEventListener('click', function () {
+            if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+            onContinue();
+        }, { once: true });
+    }
 }
 
 function showAssessmentResult() {
@@ -1514,6 +1667,30 @@ function showAssessmentResult() {
         `;
         container.appendChild(row);
     });
+
+    // v1.5.4: جزئیات عددی هر تسک از تاریخچهٔ debrief
+    const hist = Array.isArray(state.assessmentHistory) ? state.assessmentHistory.slice(-4) : [];
+    if (hist.length) {
+        const detail = document.createElement('div');
+        detail.style.cssText = 'margin-top:18px; text-align:right;';
+        let dh = '<div style="font-weight:800; margin-bottom:8px;">جزئیات هر آزمون</div>';
+        hist.forEach(function (en) {
+            const s = en.summary || {};
+            const num = function (v, unit) {
+                return (v == null) ? '—' : (Math.round(v * (unit === 'pct' ? 100 : 1)) + (unit === 'pct' ? '٪' : ''));
+            };
+            let line = '';
+            if (en.taskKey === 'corsi') line = 'span نهایی: ' + num(s.spanFinal) + ' · دقت: ' + num(s.accuracy, 'pct');
+            else if (en.taskKey === 'flanker') line = 'اثر تداخل: ' + num(s.flankerEffect) + 'ms · دقت: ' + num(s.accuracy, 'pct');
+            else if (en.taskKey === 'srt') line = 'پاسخ زودهنگام: ' + num(s.prematureCount) + ' · دقت Go: ' + num(s.accuracyGo, 'pct');
+            else if (en.taskKey === 'n-back') line = 'هدف درست: ' + num(s.targetHits) + ' · خطای Lure: ' + num(s.lureErrors) + ' · دقت: ' + num(s.accuracy, 'pct');
+            else line = 'دقت: ' + num(s.accuracy, 'pct');
+            dh += '<div style="font-size:13px; padding:6px 0; border-bottom:1px solid rgba(0,0,0,.08);">' +
+                '<strong>' + (en.taskKey) + '</strong> — ' + line + '</div>';
+        });
+        detail.innerHTML = dh;
+        container.appendChild(detail);
+    }
 
     setTimeout(() => {
         document.querySelectorAll('.domain-bar-fill').forEach(bar => {

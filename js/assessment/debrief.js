@@ -1,0 +1,109 @@
+// v1.5.2: debrief — محاسبهٔ خلاصهٔ عملکرد از trials
+// ماژول خالص: بدون import، بدون side-effect، قابل تست مستقل.
+(function (global) {
+    'use strict';
+
+    function mean(arr) {
+        if (!arr || !arr.length) return null;
+        let s = 0;
+        for (let i = 0; i < arr.length; i++) s += arr[i];
+        return s / arr.length;
+    }
+
+    function filterTest(trials) {
+        return (trials || []).filter(function (t) { return !t.isPractice; });
+    }
+
+    // موتور زمان واکنش را در rtMs ذخیره می‌کند؛ rt فقط برای سازگاری
+    function rtOf(t) {
+        if (!t) return null;
+        if (typeof t.rtMs === 'number') return t.rtMs;
+        if (typeof t.rt === 'number') return t.rt;
+        return null;
+    }
+
+    function summaryCorsi(test) {
+        // spanFinal: بالاترین span با ≥۱ پاسخ درست
+        let maxCorrectSpan = null;
+        for (let i = 0; i < test.length; i++) {
+            if (test[i].correct && (maxCorrectSpan === null || test[i].span > maxCorrectSpan)) {
+                maxCorrectSpan = test[i].span;
+            }
+        }
+        const ok = test.filter(function (t) { return t.correct; }).length;
+        return {
+            spanFinal: maxCorrectSpan,
+            accuracy: test.length ? ok / test.length : 0,
+            totalCorrect: ok,
+            totalTrials: test.length
+        };
+    }
+
+    function summaryFlanker(test) {
+        const con = test.filter(function (t) { return t.isCongruent && rtOf(t) > 0; });
+        const inc = test.filter(function (t) { return !t.isCongruent && rtOf(t) > 0; });
+        const ok = test.filter(function (t) { return t.correct; }).length;
+        const rtCon = mean(con.map(rtOf));
+        const rtInc = mean(inc.map(rtOf));
+        return {
+            rtCongruent: rtCon,
+            rtIncongruent: rtInc,
+            flankerEffect: (rtCon !== null && rtInc !== null) ? (rtInc - rtCon) : null,
+            accuracy: test.length ? ok / test.length : 0,
+            totalCorrect: ok,
+            totalTrials: test.length
+        };
+    }
+
+    function summaryNBack(test) {
+        const targets = test.filter(function (t) { return t.isTarget; });
+        const lures = test.filter(function (t) { return t.isLure; });
+        const hits = targets.filter(function (t) { return t.correct; }).length;
+        const misses = targets.filter(function (t) { return !t.correct; }).length;
+        const lureErr = lures.filter(function (t) { return t.responded; }).length;
+        const ok = test.filter(function (t) { return t.correct; }).length;
+        return {
+            n: test.length ? test[0].n : null,
+            targetHits: hits,
+            targetMisses: misses,
+            lureErrors: lureErr,
+            accuracy: test.length ? ok / test.length : 0,
+            totalCorrect: ok,
+            totalTrials: test.length
+        };
+    }
+
+    function summarySRT(test) {
+        const go = test.filter(function (t) { return t.isGo; });
+        const nogo = test.filter(function (t) { return !t.isGo; });
+        const goOk = go.filter(function (t) { return t.correct && rtOf(t) > 0; });
+        const noGoOk = nogo.filter(function (t) { return t.correct; }).length;
+        const premature = test.filter(function (t) { return t.errorType === 'premature'; }).length;
+        return {
+            rtGo: mean(goOk.map(rtOf)),
+            accuracyGo: go.length ? goOk.length / go.length : 0,
+            accuracyNoGo: nogo.length ? noGoOk / nogo.length : 0,
+            prematureCount: premature,
+            totalCorrect: test.filter(function (t) { return t.correct; }).length,
+            totalTrials: test.length
+        };
+    }
+
+    function computeSummary(taskKey, trials) {
+        const test = filterTest(trials);
+        if (!test.length) return null;
+        switch (taskKey) {
+            case 'corsi': return summaryCorsi(test);
+            case 'flanker': return summaryFlanker(test);
+            case 'n-back': return summaryNBack(test);
+            case 'srt': return summarySRT(test);
+            default: return null;
+        }
+    }
+
+    global.Debrief = { computeSummary: computeSummary };
+
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = global.Debrief;
+    }
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -14,14 +14,14 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 suite('ارزیابی — سبد سنی', () => {
     const ctx = createContext({ ageGroup: 'child' });
 
-    test('سبد کودک: corsi + day-night-stroop + flanker', () => {
+    test('سبد کودک: corsi + flanker', () => {
         const r = run(ctx, 'getAssessmentBattery("child")');
-        eq(JSON.stringify(r), JSON.stringify(['corsi', 'day-night-stroop', 'flanker']), 'سبد کودک');
+        eq(JSON.stringify(r), JSON.stringify(['corsi', 'flanker']), 'سبد کودک');
     });
 
-    test('سبد بزرگسال: srt + n-back + classic-stroop', () => {
+    test('سبد بزرگسال: srt + n-back', () => {
         const r = run(ctx, 'getAssessmentBattery("adult")');
-        eq(JSON.stringify(r), JSON.stringify(['srt', 'n-back', 'classic-stroop']), 'سبد بزرگسال');
+        eq(JSON.stringify(r), JSON.stringify(['srt', 'n-back']), 'سبد بزرگسال');
     });
 
     test('سبد نوجوان: corsi + srt + flanker', () => {
@@ -31,7 +31,7 @@ suite('ارزیابی — سبد سنی', () => {
 
     test('گروه ناشناخته → سبد کودک', () => {
         const r = run(ctx, 'getAssessmentBattery("alien")');
-        eq(JSON.stringify(r), JSON.stringify(['corsi', 'day-night-stroop', 'flanker']), 'fallback');
+        eq(JSON.stringify(r), JSON.stringify(['corsi', 'flanker']), 'fallback');
     });
 
     test('getAssessmentBattery کپی می‌دهد (بدون تغییر منبع)', () => {
@@ -42,7 +42,7 @@ suite('ارزیابی — سبد سنی', () => {
                 return ASSESSMENT_BATTERY.child.length;
             })()
         `);
-        eq(r, 3, 'منبع دست‌نخورده');
+        eq(r, 2, 'منبع دست‌نخورده');
     });
 
     test('همهٔ کلیدهای سبد در ASSESSMENT_META هستند (۶ بازی)', () => {
@@ -57,7 +57,7 @@ suite('ارزیابی — سبد سنی', () => {
             })()
         `);
         eq(r.missing.length, 0, 'بدون کلید گم‌شده');
-        eq(r.total, 6, '۶ بازی متمایز');
+        eq(r.total, 4, '۴ بازی متمایز');
     });
 
     test('هر متادیتا فایل و دامنه دارد', () => {
@@ -80,7 +80,7 @@ suite('ارزیابی — فایل‌های dist', () => {
     test('شش مینی‌فایل ارزیابی ساخته شده', () => {
         const dir = path.join(ROOT, 'dist', 'assessment');
         ok(fs.existsSync(dir), 'پوشه');
-        for (const f of ['corsi.min.js', 'simple-rt.min.js', 'n-back.min.js', 'day-night-stroop.min.js', 'classic-stroop.min.js', 'flanker.min.js']) {
+        for (const f of ['corsi.min.js', 'simple-rt.min.js', 'n-back.min.js', 'flanker.min.js']) {
             ok(fs.existsSync(path.join(dir, f)), f);
         }
     });
@@ -114,11 +114,12 @@ suite('ارزیابی — جریان Onboarding و pending', () => {
     const nav = () => read('js/ui/navigation.js');
 
     test('متن دکمه ثبت پروفایل', () => {
-        ok(nav().indexOf("text: 'ثبت و شروع ارزیابی'") !== -1, 'متن دکمه');
+        ok(nav().indexOf("text: 'ثبت و شروع بازی'") !== -1, 'متن دکمه');
     });
 
-    test('ثبت پروفایل → startAssessment', () => {
-        ok(nav().indexOf("if (typeof startAssessment === 'function') startAssessment();") !== -1, 'فراخوانی');
+    test('ثبت پروفایل → منو (بدون ارزیابی اجباری)', () => {
+        ok(nav().indexOf("if (typeof startAssessment === 'function') startAssessment();") === -1, 'بدون فراخوانی');
+        ok(nav().indexOf('// v1.4.5: ثبت‌نام دیگر') !== -1, 'مسیر منو');
     });
 
     test('abortAssessment پیشرفت را صفر نمی‌کند', () => {
@@ -163,7 +164,7 @@ suite('ارزیابی — جریان Onboarding و pending', () => {
     });
 
     test('CSS صفحهٔ ارزیابی و بازی‌ها', () => {
-        const css = read('css/style.css');
+        const css = ['base','ui','games','assessment'].map(n => read('css/' + n + '.css')).join('\n');
         for (const sel of ['.asm-shell', '.asm-instr-card', '.asm-start-btn', '.asm-corsi-block',
             '.asm-srt-dot', '.asm-nb-card', '.asm-dn-btn']) {
             ok(css.indexOf(sel) !== -1, sel);
@@ -203,8 +204,6 @@ suite('ارزیابی — نگاشت نمره به درصد', () => {
                     ['srt', { srt_median_rt: 5000 }],
                     ['n-back', { nback_dprime: 6 }],
                     ['n-back', { nback_dprime: -2 }],
-                    ['day-night-stroop', { dn_accuracy: 1, dn_median_rt: 400 }],
-                    ['day-night-stroop', { dn_accuracy: 0 }],
                     ['unknown', {}]
                 ];
                 const out = [];

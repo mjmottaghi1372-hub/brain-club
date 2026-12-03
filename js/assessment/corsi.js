@@ -10,21 +10,34 @@
     const KEY = 'corsi';
 
     const CFG = {
-        showMs: 650,          // روشن‌بودن هر بلوک
-        gapMs: 260,           // فاصلهٔ تاریک بین بلوک‌ها
+        showMs: 500,          // روشن‌بودن هر بلوک
+        gapMs: 500,           // فاصلهٔ تاریک بین بلوک‌ها
         turnDelayMs: 600,     // مکث بعد از آخرین بلوک تا فعال‌شدن کلیک
         practiceRounds: 2,    // ⛔ ثبت نمی‌شود
+        practicePassRatio: 0.75,   // v1.5.3: آستانهٔ قبولی تمرین
+        practiceMaxRetries: 2,
         practiceSpan: 2,
-        // آزمون: span صعودی، ۲ کوشش در هر طول
-        testSpans: [3, 3, 4, 4, 5, 5, 6, 6],
+        // v1.4.9: staircase — ۲ درست متوالی ⟹ پلهٔ بعد · ۱ نادرست ⟹ پایان آزمون
+        startSpan: 3,
+        maxSpan: 9,
+        trialsPerSpan: 2,
         blockCount: 9,
         feedbackMs: 500
     };
 
-    // چیدمان غیرشبکه‌ای استاندارد (درصدی)
-    // v1.4.4: شبکهٔ منظم ۳×۳ (مانند صفحه‌کلید) — فاصلهٔ بصری یکسان
-    const LAYOUT = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-    const GRID_COLS = 3;
+    // چیدمان نامنظم استاندارد Corsi (Kessels et al., 2000) — درصدی
+    // فاصله‌های نایکسان تا نشانه‌های فضاییِ دیداری قابل تفکیک بمانند
+    const LAYOUT = [
+        { top: 10, left: 8 },   // ۱
+        { top: 4, left: 40 },   // ۲
+        { top: 13, left: 72 },  // ۳
+        { top: 34, left: 24 },  // ۴
+        { top: 28, left: 56 },  // ۵
+        { top: 40, left: 76 },  // ۶
+        { top: 66, left: 6 },   // ۷
+        { top: 70, left: 42 },  // ۸
+        { top: 62, left: 70 }   // ۹
+    ];
 
     // -------------------------------------------------
     // نمونه‌گیری توالی بدون تکرار بلوک
@@ -45,7 +58,13 @@
     let engineRef = null;
     let phase = 'practice';
     let current = null;       // { sequence, span }
+    // v1.4.9: state داخلی staircase (منبع حقیقت پله، نه trialIndex)
+    let curSpan = CFG.startSpan;
+    let consecCorrect = 0;
+    let consecErrors = 0;
+    let lastPhase = null;
     let userInput = [];
+    let tapTimes = [];        // v1.4.8: زمان دقیق هر کلیک برای محاسبهٔ ITI
     let inputStartAt = 0;
     let locked = true;
 
@@ -102,6 +121,7 @@
             hint.classList.remove('is-turn');
         }
         userInput = [];
+        tapTimes = [];
         inputStartAt = engineRef ? engineRef.now() : 0;
         locked = false;
     }
@@ -128,12 +148,47 @@
             else errorType = 'order';
         }
 
+        // v1.4.8: فاصلهٔ بین کلیک‌ها (Inter-Tap Interval)
+        const relTaps = tapTimes.map(function (t) {
+            return Math.round((t - inputStartAt) * 100) / 100;
+        });
+        const iti = [];
+        for (let k = 1; k < relTaps.length; k++) {
+            iti.push(Math.round((relTaps[k] - relTaps[k - 1]) * 100) / 100);
+        }
+        const itiMean = iti.length
+            ? Math.round((iti.reduce(function (a, b) { return a + b; }, 0) / iti.length) * 100) / 100
+            : null;
+
+        // v1.4.9: staircase — ۲ دقتِ متوالی ⟹ پلهٔ بعد؛ ۱ خطا ⟹ توقف آزمون
+        let endTest = false;
+        if (phase === 'test') {
+            if (correct) {
+                consecCorrect++;
+                consecErrors = 0;
+                if (consecCorrect >= CFG.trialsPerSpan) {
+                    curSpan = Math.min(CFG.maxSpan, curSpan + 1);
+                    consecCorrect = 0;
+                }
+            } else {
+                consecCorrect = 0;
+                consecErrors++;
+                if (consecErrors >= 2) endTest = true;
+            }
+        }
+
         engineRef.recordTrial(rt, correct, errorType, {
             span: sequence.length,
             sequence: sequence.slice(),
             response: userInput.slice(),
-            firstMismatch: firstMismatch
+            firstMismatch: firstMismatch,
+            tapTimes: relTaps,
+            iti: iti,
+            itiMean: itiMean
         });
+
+        // پایان آزمون پس از ثبت پاسخ آخر (پلهٔ نهایی = آخرین span با ≥۱ پاسخ درست)
+        if (endTest && engineRef.state.phase !== 'done') engineRef.end('completed');
     }
 
     // -------------------------------------------------
@@ -149,6 +204,7 @@
         }
         playSound('click');
         userInput.push(index);
+        tapTimes.push(engineRef.now());   // v1.4.8: ثبت زمان کلیک
 
         if (userInput.length >= current.sequence.length) {
             // کمی مکث برای دیدن آخرین انتخاب
@@ -164,14 +220,16 @@
         domain: 'working_memory',
         name: 'توالی بلوک‌ها',
         practiceRounds: CFG.practiceRounds,
-        testRounds: CFG.testSpans.length,
+        practicePassRatio: CFG.practicePassRatio, practiceMaxRetries: CFG.practiceMaxRetries,
+        // v1.4.8: سقف ایمنی ۱۴ دور (Span ۳ تا ۹ × ۲ کوشش) — پایان زودهنگام پله‌ای
+        testRounds: 14,
 
         instructionsHtml: function () {
             return '<h2>توالی بلوک‌ها</h2>' +
                 '<p>۹ مربع می‌بینی. چند مربع به‌ترتیب روشن می‌شوند.</p>' +
                 '<p><strong>بعد از پایان نمایش، همان مربع‌ها را به همان ترتیبی که روشن شدند لمس کن.</strong></p>' +
                 '<p>ترتیب مهم است؛ اگر جابه‌جا لمس کنی، آن دور حساب نمی‌شود.</p>' +
-                '<p class="asm-hint">ابتدا ۲ دور تمرین با توالی کوتاه، بعد ۸ دور آزمون اصلی.</p>';
+                '<p class="asm-hint">ابتدا ۲ دور تمرین با توالی کوتاه، بعد آزمون پله‌ای تا سقف ۱۴ دور.</p>';
         },
 
         buildRound: function (cfg, engine) {
@@ -179,11 +237,20 @@
             const freshSession = (engineRef !== engine);
             if (freshSession) { clearTimers(); current = null; userInput = []; }
             engineRef = engine;
-            phase = engine.state.phase;
+
+            const newPhase = engine.state.phase;
+            // v1.4.9: ریست staircase در نشست تازه یا تغییر فاز
+            if (freshSession || newPhase !== lastPhase) {
+                curSpan = CFG.startSpan;
+                consecCorrect = 0;
+                consecErrors = 0;
+                lastPhase = newPhase;
+            }
+            phase = newPhase;
 
             const span = (phase === 'practice')
                 ? CFG.practiceSpan
-                : CFG.testSpans[Math.min(engine.state.trialIndex, CFG.testSpans.length - 1)];
+                : Math.min(CFG.maxSpan, curSpan);
 
             current = { sequence: sampleSequence(span), span: span };
             userInput = [];
@@ -202,10 +269,14 @@
             let html = '<div class="asm-corsi-hint" id="asm-corsi-hint">' +
                 (round.phase === 'practice' ? 'تمرین — ' : '') +
                 'طول توالی: ' + toFa(round.span) + '</div>' +
-                '<div class="asm-corsi-grid" role="group" aria-label="بلوک‌ها">';
+                // v1.4.8: مختصات درصدی نیازمند بستر موقعیت‌دار و ابعاد مربع است
+                '<div class="asm-corsi-grid" role="group" aria-label="بلوک‌ها" ' +
+                'style="position:relative; aspect-ratio:1/1;">';
 
             for (let i = 0; i < CFG.blockCount; i++) {
+                const pos = LAYOUT[i];
                 html += '<button type="button" class="asm-corsi-block" ' +
+                    'style="position:absolute; width:18%; top:' + pos.top + '%; left:' + pos.left + '%;" ' +
                     'data-index="' + i + '" ' +
                     'aria-label="بلوک ' + toFa(i + 1) + '" ' +
                     'onclick="window.__corsiTap(' + i + ')"></button>';

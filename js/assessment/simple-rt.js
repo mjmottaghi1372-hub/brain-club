@@ -17,9 +17,13 @@
         delayMaxMs: 3000,
         stimMs: 500,              // مدت نمایش محرک = پنجرهٔ پاسخ
         practiceRounds: 3,        // ⛔ ثبت نمی‌شود
-        testRounds: 16,
+        testRounds: 60,
         goRatio: 0.7,             // ۷۰٪ Go · ۳۰٪ No-Go
-        minValidRtMs: 100         // RT کمتر از این = premature مشکوک
+        minValidRtMs: 100,        // RT کمتر از این = premature مشکوک
+        practicePassRatio: 0.75,  // v1.5.0: آستانهٔ قبولی تمرین
+        practiceMaxRetries: 2,    // حداکثر ۳ تلاش (۱ + ۲ تکرار)
+        blockSize: 20,            // v1.5.1: بلوک‌بندی آزمون
+        restMs: 20000             // استراحت بین‌بلوکی
     };
 
     let timers = [];
@@ -78,8 +82,11 @@
     function respond() {
         if (!engineRef || locked) return;
 
-        // v1.4.4: کلیک در فاصلهٔ انتظار نادیده گرفته می‌شود (بدون جریمه)
-        if (!stimulusOn) return;
+        // v1.4.9: کلیک پیش از ظهور محرک = پاسخ زودهنگام (ثبت خطا، بدون بازخورد)
+        if (!stimulusOn) {
+            engineRef.recordTrial(0, false, 'premature', { premature: true, isGo: currentIsGo });
+            return;
+        }
 
         const rt = Math.max(0, engineRef.now() - onsetAt);
         locked = true;
@@ -108,6 +115,8 @@
         domain: 'processing_speed',
         name: 'واکنش سریع',
         practiceRounds: CFG.practiceRounds,
+        practicePassRatio: CFG.practicePassRatio, practiceMaxRetries: CFG.practiceMaxRetries,
+        blockSize: CFG.blockSize, restMs: CFG.restMs,
         testRounds: CFG.testRounds,
 
         instructionsHtml: function () {
@@ -116,7 +125,7 @@
                 '<p><strong>مربع قرمز</strong> دیدی؟ <em>هیچ</em> کاری نکن — ضربه نزن.</p>' +
                 '<p>هر محرک نیم‌ثانیه روی صفحه است؛ فقط در همان لحظه ضربه حساب می‌شود.</p>' +
                 '<p>قبل از ظاهر شدن محرک ضربه نزن — نادیده گرفته می‌شود.</p>' +
-                '<p class="asm-hint">ابتدا ۳ دور تمرین، سپس ۱۶ دور آزمون. زمان واکنش با دقت میلی‌ثانیه ثبت می‌شود.</p>';
+                '<p class="asm-hint">ابتدا ۳ دور تمرین، سپس ۶۰ دور آزمون در ۳ بلوک. زمان واکنش با دقت میلی‌ثانیه ثبت می‌شود.</p>';
         },
 
         buildRound: function (cfg, engine) {

@@ -163,18 +163,6 @@ const AssessmentEngine = (function () {
             return out;
         }
 
-        if (gameKey === 'day-night-stroop') {
-            const correct = t.filter((x) => x.correct).length;
-            return {
-                dn_correct: correct,
-                dn_trials: t.length,
-                dn_accuracy: t.length ? correct / t.length : null,
-                dn_median_rt: _median(rts),
-                dn_timeouts: t.filter((x) => x.errorType === 'timeout').length,
-                dn_errors: t.filter((x) => x.errorType === 'wrong_button').length
-            };
-        }
-
         return {};
     }
 
@@ -199,6 +187,8 @@ const AssessmentEngine = (function () {
             trialIndex: 0,
             practiceTotal: game.practiceRounds || 0,
             testTotal: game.testRounds || 0,
+            practiceRetries: 0,       // v1.5.0: تعداد تکرار تمرین
+            lastBlockBoundary: 0,     // v1.5.1: آخرین مرز بلوک استراحت
             trials: [],
             startedAt: 0,
             roundStartedAt: 0,
@@ -243,6 +233,40 @@ const AssessmentEngine = (function () {
             const limit = (s.phase === 'practice') ? s.practiceTotal : s.testTotal;
 
             if (s.phase === 'practice' && s.trialIndex >= limit) {
+                // v1.5.0: آستانهٔ قبولی تمرین — فقط برای تسک‌هایی که practicePassRatio دارند
+                const passRatio = (typeof game.practicePassRatio === 'number') ? game.practicePassRatio : null;
+                if (passRatio !== null) {
+                    const pt = s.trials.filter(function (t) { return t.isPractice; });
+                    const okCount = pt.filter(function (t) { return t.correct; }).length;
+                    const acc = pt.length ? (okCount / pt.length) : 1;
+
+                    if (acc < passRatio) {
+                        const maxRetries = (typeof game.practiceMaxRetries === 'number') ? game.practiceMaxRetries : 0;
+                        s.practiceRetries = (s.practiceRetries || 0) + 1;
+
+                        if (s.practiceRetries <= maxRetries) {
+                            // تکرار تمرین: ترایال‌های تمرین قبلی پاک و فاز از نو
+                            s.trials = s.trials.filter(function (t) { return !t.isPractice; });
+                            s.trialIndex = 0;
+                            s.phase = 'practice';
+                            if (typeof deps.onPhase === 'function') {
+                                deps.onPhase('practice-retry', { accuracy: acc, retry: s.practiceRetries });
+                            }
+                            s.locked = false;
+                            s.stimulusOnsetAt = null;
+                            api.buildRound({});
+                            api.renderRound();
+                            return;
+                        }
+
+                        // تلاش‌ها تمام شد → تصمیم با کاربر
+                        s.phase = 'practiceAborted';
+                        if (typeof deps.onPhase === 'function') {
+                            deps.onPhase('practiceAborted', { accuracy: acc, retries: s.practiceRetries });
+                        }
+                        return;
+                    }
+                }
                 s.phase = 'ready';
                 if (typeof deps.onPhase === 'function') deps.onPhase('ready');
                 return;
@@ -252,6 +276,32 @@ const AssessmentEngine = (function () {
                 return;
             }
             if (s.phase !== 'practice' && s.phase !== 'test') return;
+
+            // v1.5.1: استراحت بین‌بلوکی در فاز آزمون
+            if (s.phase === 'test') {
+                const bs = (typeof game.blockSize === 'number') ? game.blockSize : 0;
+                const restMs = (typeof game.restMs === 'number') ? game.restMs : 20000;
+                if (bs > 0) {
+                    const testT = s.trials.filter(function (t) { return !t.isPractice; });
+                    if (testT.length > 0 && testT.length % bs === 0 && s.lastBlockBoundary !== testT.length) {
+                        s.lastBlockBoundary = testT.length;
+                        s.locked = true;
+                        const sec = Math.round(restMs / 1000);
+                        const stage = document.getElementById('asm-stage');
+                        if (stage) {
+                            stage.innerHTML = '<div style="text-align:center;padding:40px;font-size:1.5rem;color:var(--color-text)">استراحت — ' + sec + ' ثانیه</div>';
+                        }
+                        setTimeout(function () {
+                            if (s.phase !== 'test') return;   // کاربر خارج شد
+                            s.locked = false;
+                            s.stimulusOnsetAt = null;
+                            api.buildRound({});
+                            api.renderRound();
+                        }, restMs);
+                        return;
+                    }
+                }
+            }
 
             s.locked = false;
             s.stimulusOnsetAt = null;
@@ -315,6 +365,7 @@ const AssessmentEngine = (function () {
             beginTest() {
                 s.phase = 'test';
                 s.trialIndex = 0;
+                s.lastBlockBoundary = 0;   // v1.5.1: ریست مرز بلوک
                 if (typeof deps.onPhase === 'function') deps.onPhase('test');
                 next();
                 return api;

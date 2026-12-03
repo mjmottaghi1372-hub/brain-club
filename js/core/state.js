@@ -59,6 +59,8 @@ async function initState() {
         state.assessmentStatus = state.assessmentCompleted ? 'completed' : 'not_started';
     }
     if (state.assessmentProgress === undefined) state.assessmentProgress = null;
+    // v1.5.2: تاریخچهٔ گزارش‌های پایان تسک
+    if (!Array.isArray(state.assessmentHistory)) state.assessmentHistory = [];
     if (!state.assessmentData || typeof state.assessmentData !== 'object') {
         state.assessmentData = { rawTrials: [], scores: {} };
     }
