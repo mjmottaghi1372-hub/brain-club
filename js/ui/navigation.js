@@ -1418,6 +1418,7 @@ function renderAssessmentPhase(phase, game, box, meta) {
                     game.instructionsHtml() +
                     '<button class="asm-start-btn" type="button" onclick="window.__asmStartPractice()">شروع تمرین</button>' +
                     '</div>';
+                console.log('[renderAssessmentPhase] instructions shown, box.hidden=', box.hidden);
             }
         }
         return;
@@ -1438,7 +1439,7 @@ function renderAssessmentPhase(phase, game, box, meta) {
         // v1.5.0: تلاش‌های تمرین تمام شد → انتخاب کاربر
         if (!box) return;
         box.hidden = false;
-        box.innerHTML = '<div class="asm-instr-card">' +
+        box.innerHTML = '<div class="asm-instr-card" id="asm-practice-abort">' +
             '<h2>تمرین کافی نبود</h2>' +
             '<p>دقت شما در تمرین به حد قبولی نرسید. می‌توانید با آگاهی ادامه دهید یا از ارزیابی خارج شوید.</p>' +
             '<button class="asm-start-btn" type="button" onclick="window.__asmContinueAfterPractice()">ادامه به آزمون</button>' +
@@ -1457,7 +1458,8 @@ function renderAssessmentPhase(phase, game, box, meta) {
         return;
     }
     if (phase === 'practice' || phase === 'test') {
-        if (box) box.hidden = true;
+        // v1.5.5: کارت «تمرین کافی نبود» هرگز نباید مخفی شود
+        if (box && !box.querySelector('#asm-practice-abort')) box.hidden = true;
     }
 }
 

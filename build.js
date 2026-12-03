@@ -96,6 +96,7 @@ const BUNDLE_ORDER = [
     'core/clock', 'core/canvas-renderer', 'core/core',
     'core/game-controller', 'core/engine',
     'assessment/assessment-engine',
+    'assessment/debrief',
     'ui/navigation', 'ui/icons', 'ui/avatars', 'ui/ui-home', 'ui/ui-fx',
     'app'
 ];
