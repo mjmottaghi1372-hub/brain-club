@@ -902,6 +902,10 @@ function _radarSvg(items) {
 
 function _domainPercents(ageGroup) {
     const out = [];
+    // v1.5.8: اگر ارزیابی علمی انجام شده، اولویت با cognitiveProfile است
+    const useProfile = !!(state.assessmentCompleted && state.cognitiveProfile
+        && typeof state.cognitiveProfile === 'object');
+
     for (const domainKey in DOMAINS) {
         const games = GAME_KEYS.filter((k) => GAME_META[k].domain === domainKey);
         let totalLvl = 0, maxLvlSum = 0;
@@ -910,8 +914,19 @@ function _domainPercents(ageGroup) {
             maxLvlSum += (maxLvl - 1);
             totalLvl += Math.max(0, Math.min(getLevel(k), maxLvl) - 1);
         });
-        const percent = maxLvlSum > 0 ? Math.round((totalLvl / maxLvlSum) * 100) : 0;
-        out.push({ key: domainKey, domain: DOMAINS[domainKey], percent });
+        const fallback = maxLvlSum > 0 ? Math.round((totalLvl / maxLvlSum) * 100) : 0;
+
+        let percent = fallback;
+        let fromAssessment = false;
+        if (useProfile) {
+            const v = state.cognitiveProfile[domainKey];
+            if (typeof v === 'number' && isFinite(v) && v > 0) {
+                percent = Math.round(v);
+                fromAssessment = true;
+            }
+        }
+
+        out.push({ key: domainKey, domain: DOMAINS[domainKey], percent, fromAssessment });
     }
     return out;
 }
@@ -1010,13 +1025,16 @@ function renderStatsPage() {
     const domainContainer = document.getElementById('stats-domains');
     if (domainContainer) {
         domainContainer.innerHTML = '';
-        domains.forEach(({ domain, percent }) => {
+        domains.forEach(({ domain, percent, fromAssessment }) => {
             const row = document.createElement('div');
             row.className = 'an-domain-row';
+            const badge = fromAssessment
+                ? '<span style="font-size:9px;font-weight:800;padding:1px 6px;border-radius:8px;background:rgba(0,0,0,.06);margin-inline-start:6px;">از ارزیابی</span>'
+                : '';
             row.innerHTML = `
                 <div class="an-domain-name">
                     <i data-lucide="${domain.icon}" style="color:${domain.color};"></i>
-                    <span>${domain.name}</span>
+                    <span>${domain.name}</span>${badge}
                 </div>
                 <div class="an-domain-pct"><span class="num-isolate">${toFa(percent)}</span>٪</div>
                 <div class="an-domain-bar">
@@ -1543,6 +1561,17 @@ function completeAssessmentStep(failed) {
         return;
     }
 
+    // v1.6.1: ارزیابی ناتمام نباید پروفایل شناختی نشان دهد
+    if (failed && state.currentAssessmentIndex < state.currentAssessmentQueue.length) {
+        window.isInAssessment = false;
+        state.assessmentStatus = 'in_progress';
+        saveState();
+        showModal('ارزیابی ناقص',
+            'شما ارزیابی را کامل نکردید. برای مشاهده پروفایل شناختی، باید هر ۴ آزمون را کامل کنید.',
+            [{ text: 'باشه', class: 'primary', action: goToMenu }]);
+        return;
+    }
+
     window.isInAssessment = false;
     state.assessmentCompleted = true;
     state.assessmentStatus = 'completed';
@@ -1567,6 +1596,18 @@ function scoreToPercent(key, sc) {
         const fa = sc.srt_false_alarm_rate || 0;
         return clamp(acc * 100 * 0.7 + speed * 0.3 - fa * 30);
     }
+    if (key === 'tower-london') {
+        // v1.6.3: دقت + جریمهٔ حرکات اضافی
+        const acc = (typeof sc.tl_accuracy === 'number') ? sc.tl_accuracy : 0;
+        const extra = (typeof sc.tl_extra_moves === 'number') ? sc.tl_extra_moves : 3;
+        return clamp(acc * 100 * 0.8 + Math.max(0, (3 - extra) / 3) * 20);
+    }
+    if (key === 'task-switching') {
+        // v1.6.2: دقت بالا + هزینهٔ تغییر کم = امتیاز بالا
+        const acc = (typeof sc.ts_accuracy === 'number') ? sc.ts_accuracy : 0;
+        const cost = (typeof sc.ts_switch_cost === 'number') ? Math.max(0, sc.ts_switch_cost) : 400;
+        return clamp(acc * 100 * 0.75 + Math.max(0, (400 - cost) / 400) * 25);
+    }
     if (key === 'n-back') {
         // v1.5.7: d′ منفی/صفر ⟹ درصد پایین (بدون پاداش برای «کاری نکردن»)
         const dp = (typeof sc.nback_dprime === 'number') ? sc.nback_dprime : 0;
@@ -1583,7 +1624,7 @@ function scoreToPercent(key, sc) {
 
 // v1.5.2: نمایش گزارش پایان تسک (debrief)
 function showDebriefOverlay(taskKey, summary, onContinue) {
-    const titles = { 'corsi': 'حافظهٔ کاری فضایی', 'flanker': 'توجه انتخابی', 'n-back': 'حافظهٔ کاری', 'srt': 'کنترل بازداری' };
+    const titles = { 'corsi': 'حافظهٔ کاری فضایی', 'flanker': 'توجه انتخابی', 'n-back': 'حافظهٔ کاری', 'srt': 'کنترل بازداری', 'task-switching': 'انعطاف‌پذیری', 'tower-london': 'حل مسئله' };
     function pct(x) { return (x == null) ? '—' : Math.round(x * 100) + '٪'; }
     function ms(x) { return (x == null) ? '—' : Math.round(x) + 'ms'; }
     function row(label, value, hint) {
@@ -1611,6 +1652,16 @@ function showDebriefOverlay(taskKey, summary, onContinue) {
         body += row('دقت No-Go', pct(summary.accuracyNoGo));
         body += row('سرعت Go', ms(summary.rtGo));
         body += row('پاسخ زودهنگام', summary.prematureCount);
+    } else if (taskKey === 'task-switching') {
+        body += row('دقت', pct(summary.accuracy));
+        body += row('سرعت سوییچ', ms(summary.rtSwitch));
+        body += row('سرعت تکرار', ms(summary.rtRepeat));
+        body += row('هزینهٔ سوییچ', ms(summary.switchCost), 'عدد کمتر = انعطاف بهتر');
+    } else if (taskKey === 'tower-london') {
+        body += row('دقت', pct(summary.accuracy));
+        body += row('حل‌شده', summary.solvedCount);
+        body += row('بهینه', summary.optimalCount);
+        body += row('حرکات اضافی', ms(summary.extraMovesAvg), 'عدد کمتر = برنامه‌ریزی بهتر');
     }
 
     // v1.5.3: overlay مستقل از صحنهٔ ارزیابی (حتی بعد از پایان زودهنگام دیده می‌شود)

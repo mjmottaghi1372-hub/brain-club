@@ -8,6 +8,11 @@
     'use strict';
 
     const KEY = 'corsi';
+    // v1.6.0: طول آزمون بر اساس گروه سنی
+    // v1.6.1: ارزیابی تنبل (زمان buildRound) — نه در زمان لود فایل
+    function isChild() {
+        return (typeof state !== 'undefined' && state && state.ageGroup === 'child');
+    }
 
     const CFG = {
         showMs: 500,          // روشن‌بودن هر بلوک
@@ -219,10 +224,11 @@
         key: KEY,
         domain: 'working_memory',
         name: 'توالی بلوک‌ها',
-        practiceRounds: CFG.practiceRounds,
-        practicePassRatio: CFG.practicePassRatio, practiceMaxRetries: CFG.practiceMaxRetries,
+        get practiceRounds() { return CFG.practiceRounds; },
+        get practicePassRatio() { return CFG.practicePassRatio; },
+        get practiceMaxRetries() { return CFG.practiceMaxRetries; },
         // v1.4.8: سقف ایمنی ۱۴ دور (Span ۳ تا ۹ × ۲ کوشش) — پایان زودهنگام پله‌ای
-        testRounds: 14,
+        get testRounds() { return isChild() ? 8 : 14; },
 
         instructionsHtml: function () {
             return '<h2>توالی بلوک‌ها</h2>' +

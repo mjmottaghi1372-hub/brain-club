@@ -9,21 +9,26 @@
     'use strict';
 
     const KEY = 'n-back';
+    // v1.6.0: طول آزمون بر اساس گروه سنی
+    // v1.6.1: ارزیابی تنبل (زمان buildRound) — نه در زمان لود فایل
+    function isChild() {
+        return (typeof state !== 'undefined' && state && state.ageGroup === 'child');
+    }
 
     const CFG = {
         n: 1,                  // v1.4.4: ۱-Back (۲-Back برای شروع سخت بود)
         stimMs: 500,           // مدت نمایش محرک
         soaMs: 2000,           // onset → onset
         practiceRounds: 6,     // ⛔ ثبت نمی‌شود
-        testRounds: 60,
+        get testRounds() { return isChild() ? 30 : 60; },
         targetRate: 0.30,      // ~۳۰٪ محرک‌ها هدف
         lureRate: 0.22,        // v1.4.9: ~۲۲٪ محرک‌های فریبنده (Jaeggi)
-        blockRounds: 30,           // v1.5.7: طول هر بلوک آزمون
+        get blockRounds() { return isChild() ? 15 : 30; },   // v1.6.0
         adaptiveUp: 1.5,           // d′ ≥ ۱٫۵ ⟹ رفتن به ۲-Back
         adaptiveDown: 0.5,         // d′ < ۰٫۵ ⟹ توقف
         practicePassRatio: 0.75,   // v1.5.0: آستانهٔ قبولی تمرین
         practiceMaxRetries: 2,    // حداکثر ۳ تلاش (۱ + ۲ تکرار)
-        blockSize: 20,            // v1.5.1: بلوک‌بندی آزمون
+        get blockSize() { return isChild() ? 10 : 20; },   // v1.6.0
         restMs: 20000,            // استراحت بین‌بلوکی
         feedbackMs: 600
     };
@@ -230,9 +235,15 @@
                     blockLevel = 2;
                     forceRebuild = true;
                     if (engineRef.state) engineRef.state.testTotal += CFG.blockRounds;
-                } else {
-                    // ضعیف یا متوسط → همان ۱-Back ثبت و آزمون در ۳۰ دور تمام می‌شود
+                } else if (dp < CFG.adaptiveDown) {
+                    // v1.5.9: عملکرد ضعیف → توقف زودهنگام
                     blockLevel = 2;
+                    engineRef.end('low_accuracy');
+                    return;
+                } else {
+                    // متوسط → همان ۱-Back برای ۳۰ دور دیگر
+                    blockLevel = 2;
+                    if (engineRef.state) engineRef.state.testTotal += CFG.blockRounds;
                 }
             }
 
@@ -244,7 +255,7 @@
                 n: CFG.n,
                 responded: pressed
             });
-        }, CFG.soaMs));
+        }, (phaseOfSeq === 'practice') ? CFG.practiceSoaMs : CFG.soaMs));
     }
 
     // -------------------------------------------------
@@ -272,10 +283,12 @@
         domain: 'working_memory',
         name: 'حافظهٔ پویا',
         ownFeedback: true,     // v1.4.4: بازخورد را خود بازی می‌دهد
-        practiceRounds: CFG.practiceRounds,
-        practicePassRatio: CFG.practicePassRatio, practiceMaxRetries: CFG.practiceMaxRetries,
-        blockSize: CFG.blockSize, restMs: CFG.restMs,
-        testRounds: CFG.testRounds,
+        get practiceRounds() { return CFG.practiceRounds; },
+        get practicePassRatio() { return CFG.practicePassRatio; },
+        get practiceMaxRetries() { return CFG.practiceMaxRetries; },
+        get blockSize() { return CFG.blockSize; },
+        get restMs() { return CFG.restMs; },
+        get testRounds() { return CFG.testRounds; },
 
         instructionsHtml: function () {
             return '<h2>حافظهٔ پویا — ۱ مرحله به عقب</h2>' +
@@ -295,7 +308,7 @@
             const phase = engine.state.phase;
 
             // ساخت توالی تازه در شروع نشست، فاز، یا ریست شمارنده
-            if (freshSession) { blockLevel = 1; forceRebuild = false; }
+            if (freshSession) { blockLevel = 1; forceRebuild = false; CFG.n = 1; }
             if (freshSession || phase !== phaseOfSeq || engine.state.trialIndex === 0 || forceRebuild) {
                 forceRebuild = false;
                 phaseOfSeq = phase;

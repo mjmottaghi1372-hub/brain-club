@@ -139,7 +139,7 @@ const AssessmentEngine = (function () {
                 nback_correct_rejections: cr,
                 nback_hit_rate: hr,
                 nback_false_alarm_rate: far,
-                nback_dprime: didNothing ? 0 : (_z(hr) - _z(far)),
+                nback_dprime: didNothing ? -1 : (_z(hr) - _z(far)),   // v1.5.9: جریمهٔ عدم پاسخ
                 nback_median_rt: _median(rts),
                 nback_targets: nTarget,
                 nback_nontargets: nNonTarget
@@ -147,6 +147,37 @@ const AssessmentEngine = (function () {
         }
 
         // استروپ و فلنکر: دقت + RT + اثر تداخل (تفاوت هم‌خوان و ناهم‌خوان)
+        if (gameKey === 'tower-london') {
+            // v1.6.3: حرکات اضافی، زمان حل، موفقیت بهینه
+            const okTl = t.filter((x) => x.correct).length;
+            const extra = t.map((x) => (typeof x.extraMoves === 'number' ? x.extraMoves : 0));
+            const solved = t.filter((x) => x.solved).length;
+            return {
+                tl_accuracy: t.length ? (okTl / t.length) : null,
+                tl_solved: solved,
+                tl_optimal: okTl,
+                tl_extra_moves: extra.length ? (extra.reduce((a, b) => a + b, 0) / extra.length) : null,
+                tl_median_rt: _median(rts),
+                tl_valid_trials: t.length
+            };
+        }
+        if (gameKey === 'task-switching') {
+            // v1.6.2: هزینهٔ تغییر = RT سوییچ − RT تکرار
+            const okTs = t.filter((x) => x.correct);
+            const sw = okTs.filter((x) => x.isSwitch && typeof x.rtMs === 'number').map((x) => x.rtMs);
+            const rp = okTs.filter((x) => !x.isSwitch && typeof x.rtMs === 'number').map((x) => x.rtMs);
+            const swRt = _median(sw);
+            const rpRt = _median(rp);
+            return {
+                ts_accuracy: t.length ? (okTs.length / t.length) : null,
+                ts_switch_rt: swRt,
+                ts_repeat_rt: rpRt,
+                ts_switch_cost: (swRt !== null && rpRt !== null) ? (swRt - rpRt) : null,
+                ts_switch_trials: sw.length,
+                ts_repeat_trials: rp.length,
+                ts_valid_trials: t.length
+            };
+        }
         if (gameKey === 'classic-stroop' || gameKey === 'flanker') {
             const prefix = (gameKey === 'classic-stroop') ? 'st' : 'fl';
             const con = t.filter((x) => x.isCongruent && x.correct && x.rtMs !== null).map((x) => x.rtMs);
@@ -190,6 +221,7 @@ const AssessmentEngine = (function () {
             practiceTotal: game.practiceRounds || 0,
             testTotal: game.testRounds || 0,
             practiceRetries: 0,       // v1.5.0: تعداد تکرار تمرین
+            lastTrialEndedWithFlag: false,   // v1.6.5: پایان پس از این تریال
             lastBlockBoundary: 0,     // v1.5.1: آخرین مرز بلوک استراحت
             trials: [],
             startedAt: 0,
@@ -277,6 +309,12 @@ const AssessmentEngine = (function () {
                 api.end('completed');
                 return;
             }
+            // v1.6.5: پایان درخواستی تسک پس از ثبت تریال
+            if (s.lastTrialEndedWithFlag) {
+                s.lastTrialEndedWithFlag = false;
+                api.end('low_accuracy');
+                return;
+            }
             if (s.phase !== 'practice' && s.phase !== 'test') return;
 
             // v1.5.1: استراحت بین‌بلوکی در فاز آزمون
@@ -352,6 +390,7 @@ const AssessmentEngine = (function () {
                 s.locked = true;
                 const t = emitTrial(rtMs, correct, errorType, extra);
                 s.trialIndex++;
+                if (extra && extra.endAfterThis) s.lastTrialEndedWithFlag = true;
                 next();
                 return t;
             },

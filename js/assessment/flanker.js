@@ -1,8 +1,15 @@
 (function () {
   'use strict';
   const KEY = 'flanker';
-  const CFG = { practiceRounds: 4, testRounds: 40, responseWindowMs: 1500, practicePassRatio: 0.75, practiceMaxRetries: 2,
-    blockSize: 20, restMs: 20000 };
+  // v1.6.0: طول آزمون بر اساس گروه سنی
+  // v1.6.1: ارزیابی تنبل (زمان buildRound) — نه در زمان لود فایل
+  function isChild() {
+      return (typeof state !== 'undefined' && state && state.ageGroup === 'child');
+  }
+  const CFG = { practiceRounds: 4, responseWindowMs: 1500, practicePassRatio: 0.75, practiceMaxRetries: 2,
+    get testRounds() { return isChild() ? 20 : 40; },
+    get blockSize() { return isChild() ? 10 : 20; },
+    get restMs() { return isChild() ? 10000 : 20000; } };
   let engineRef = null, timer = null, locked = false, currentRound = null;
   let deck = [], deckIdx = 0, deckPhase = null, deckEngine = null;
 
@@ -33,9 +40,12 @@
 
   const game = {
     key: KEY, domain: 'attention', name: 'توجه انتخابی (فلنکر)',
-    practiceRounds: CFG.practiceRounds, testRounds: CFG.testRounds,
-    practicePassRatio: CFG.practicePassRatio, practiceMaxRetries: CFG.practiceMaxRetries,
-    blockSize: CFG.blockSize, restMs: CFG.restMs,
+    get practiceRounds() { return CFG.practiceRounds; },
+    get testRounds() { return CFG.testRounds; },
+    get practicePassRatio() { return CFG.practicePassRatio; },
+    get practiceMaxRetries() { return CFG.practiceMaxRetries; },
+    get blockSize() { return CFG.blockSize; },
+    get restMs() { return CFG.restMs; },
     instructionsHtml() {
       return '<h2>توجه انتخابی</h2><p>به فلشِ وسط نگاه کنید و جهت آن را انتخاب کنید.</p><p>ابتدا ۴ دور تمرین، سپس ۴۰ دور آزمون در ۲ بلوک.</p><p class="asm-hint">⏱ زمان تقریبی: ۴ تا ۶ دقیقه</p>';
     },
@@ -71,7 +81,8 @@
         '<button class="asm-btn" onclick="window._flankerAns(\'left\')">چپ</button>' +
         '<button class="asm-btn" onclick="window._flankerAns(\'right\')">راست</button>' +
         '</div>';
-      timer = clock.after(() => { if(!locked) window._flankerAns(null); }, CFG.responseWindowMs);
+      const windowMs = (engine.state.phase === 'practice') ? 3000 : CFG.responseWindowMs;   // v1.5.9
+      timer = clock.after(() => { if(!locked) window._flankerAns(null); }, windowMs);
     },
     cleanup() { if (timer) clock.cancel(timer); }
   };

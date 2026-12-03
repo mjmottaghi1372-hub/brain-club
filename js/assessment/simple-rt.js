@@ -11,19 +11,24 @@
     'use strict';
 
     const KEY = 'srt';
+    // v1.6.0: طول آزمون بر اساس گروه سنی
+    // v1.6.1: ارزیابی تنبل (زمان buildRound) — نه در زمان لود فایل
+    function isChild() {
+        return (typeof state !== 'undefined' && state && state.ageGroup === 'child');
+    }
 
     const CFG = {
         delayMinMs: 1000,
         delayMaxMs: 3000,
         stimMs: 500,              // مدت نمایش محرک = پنجرهٔ پاسخ
         practiceRounds: 3,        // ⛔ ثبت نمی‌شود
-        testRounds: 60,
+        get testRounds() { return isChild() ? 30 : 60; },
         goRatio: 0.7,             // ۷۰٪ Go · ۳۰٪ No-Go
         minValidRtMs: 100,        // RT کمتر از این = premature مشکوک
         practicePassRatio: 0.75,  // v1.5.0: آستانهٔ قبولی تمرین
         practiceMaxRetries: 2,    // حداکثر ۳ تلاش (۱ + ۲ تکرار)
-        blockSize: 20,            // v1.5.1: بلوک‌بندی آزمون
-        restMs: 20000             // استراحت بین‌بلوکی
+        get blockSize() { return isChild() ? 10 : 20; },   // v1.6.0
+        get restMs() { return isChild() ? 10000 : 20000; }   // v1.6.1
     };
 
     let timers = [];
@@ -94,11 +99,19 @@
         paintStimulus(false);
 
         const tooFast = rt < CFG.minValidRtMs;
+        // v1.6.1: پاسخ فقط داخل پنجرهٔ ۵۰۰ms معتبر است
+        const isTimeout = (rt > CFG.stimMs + 50);
 
         if (currentIsGo) {
-            engineRef.recordTrial(rt, !tooFast, tooFast ? 'premature' : null,
-                { isGo: true, responded: true, stimMs: CFG.stimMs, tooFast: tooFast });
-            playSound(!tooFast ? 'correct' : 'wrong');
+            if (isTimeout || tooFast) {
+                engineRef.recordTrial(rt, false, 'premature',
+                    { isGo: true, responded: true, tooFast: tooFast, late: isTimeout });
+                playSound('wrong');
+            } else {
+                engineRef.recordTrial(rt, true, null,
+                    { isGo: true, responded: true, stimMs: CFG.stimMs });
+                playSound('correct');
+            }
         } else {
             // کلیک روی No-Go → هشدار کاذب
             engineRef.recordTrial(rt, false, 'false_alarm',
@@ -114,10 +127,12 @@
         key: KEY,
         domain: 'processing_speed',
         name: 'واکنش سریع',
-        practiceRounds: CFG.practiceRounds,
-        practicePassRatio: CFG.practicePassRatio, practiceMaxRetries: CFG.practiceMaxRetries,
-        blockSize: CFG.blockSize, restMs: CFG.restMs,
-        testRounds: CFG.testRounds,
+        get practiceRounds() { return CFG.practiceRounds; },
+        get practicePassRatio() { return CFG.practicePassRatio; },
+        get practiceMaxRetries() { return CFG.practiceMaxRetries; },
+        get blockSize() { return CFG.blockSize; },
+        get restMs() { return CFG.restMs; },
+        get testRounds() { return CFG.testRounds; },
 
         instructionsHtml: function () {
             return '<h2>واکنش سریع (Go / No-Go)</h2>' +

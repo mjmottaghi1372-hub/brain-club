@@ -62,12 +62,13 @@
         const misses = targets.filter(function (t) { return !t.correct; }).length;
         const lureErr = lures.filter(function (t) { return t.responded; }).length;
         const ok = test.filter(function (t) { return t.correct; }).length;
+        const respondedAny = test.some(function (t) { return t.responded; });   // v1.5.9
         return {
             n: test.length ? test[0].n : null,
             targetHits: hits,
             targetMisses: misses,
             lureErrors: lureErr,
-            accuracy: test.length ? ok / test.length : 0,
+            accuracy: (!respondedAny || !test.length) ? 0 : (ok / test.length),
             totalCorrect: ok,
             totalTrials: test.length
         };
@@ -89,6 +90,37 @@
         };
     }
 
+    function summaryTaskSwitching(test) {
+        const ok = test.filter(function (t) { return t.correct; }).length;
+        const sw = test.filter(function (t) { return t.isSwitch && rtOf(t) > 0; }).map(rtOf);
+        const rp = test.filter(function (t) { return !t.isSwitch && rtOf(t) > 0; }).map(rtOf);
+        const rtSwitch = mean(sw);
+        const rtRepeat = mean(rp);
+        return {
+            accuracy: test.length ? ok / test.length : 0,
+            rtSwitch: rtSwitch,
+            rtRepeat: rtRepeat,
+            switchCost: (rtSwitch !== null && rtRepeat !== null) ? (rtSwitch - rtRepeat) : null,
+            totalCorrect: ok,
+            totalTrials: test.length
+        };
+    }
+
+    function summaryTowerLondon(test) {
+        const ok = test.filter(function (t) { return t.correct; }).length;
+        const solved = test.filter(function (t) { return t.solved; }).length;
+        const optimal = test.filter(function (t) { return t.optimal; }).length;
+        const extra = test.map(function (t) { return (typeof t.extraMoves === 'number') ? t.extraMoves : 0; });
+        return {
+            accuracy: test.length ? ok / test.length : 0,
+            solvedCount: solved,
+            optimalCount: optimal,
+            extraMovesAvg: mean(extra),
+            totalCorrect: ok,
+            totalTrials: test.length
+        };
+    }
+
     function computeSummary(taskKey, trials) {
         const test = filterTest(trials);
         if (!test.length) return null;
@@ -97,6 +129,8 @@
             case 'flanker': return summaryFlanker(test);
             case 'n-back': return summaryNBack(test);
             case 'srt': return summarySRT(test);
+            case 'task-switching': return summaryTaskSwitching(test);
+            case 'tower-london': return summaryTowerLondon(test);
             default: return null;
         }
     }

@@ -69,14 +69,16 @@ const ASSESSMENT_META = {
     'corsi':            { name: 'توالی بلوک‌ها', icon: 'grid-3x3', domain: 'working_memory',   file: 'corsi',            practice: 2, rounds: 8  },
     'srt':              { name: 'واکنش سریع',     icon: 'zap',      domain: 'processing_speed', file: 'simple-rt',        practice: 3, rounds: 12 },
     'n-back':           { name: 'حافظهٔ پویا',   icon: 'layers',   domain: 'working_memory',   file: 'n-back',           practice: 6, rounds: 24, n: 1 },
-    'flanker':          { name: 'توجه انتخابی',   icon: 'target',   domain: 'attention',        file: 'flanker',          practice: 4, rounds: 16 }
+    'flanker':          { name: 'توجه انتخابی',   icon: 'target',   domain: 'attention',        file: 'flanker',          practice: 4, rounds: 16 },
+    'task-switching':   { name: 'انعطاف‌پذیری',    icon: 'shuffle',  domain: 'flexibility',      file: 'task-switching',   practice: 4, rounds: 40 },
+    'tower-london':     { name: 'حل مسئله',        icon: 'tower-control', domain: 'problem_solving', file: 'tower-london',  practice: 2, rounds: 8 }
 };
 
 // سبد ارزیابی هر گروه سنی — ترتیب آرایه = ترتیب اجرا
 const ASSESSMENT_BATTERY = {
-    child: ['corsi', 'flanker'],
+    child: ['corsi', 'flanker', 'srt', 'task-switching', 'tower-london'],
     teen:  ['corsi', 'srt', 'flanker'],
-    adult: ['srt', 'n-back']
+    adult: ['flanker', 'srt', 'n-back', 'task-switching', 'tower-london']
 };
 
 function getAssessmentBattery(ageGroup) {
