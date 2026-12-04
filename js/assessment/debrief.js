@@ -22,7 +22,7 @@
         return null;
     }
 
-    function summaryCorsi(test) {
+    function summaryCorsi(test) {   // v1.6.8: تمرکز روی spanFinal
         // spanFinal: بالاترین span با ≥۱ پاسخ درست
         let maxCorrectSpan = null;
         for (let i = 0; i < test.length; i++) {
@@ -33,22 +33,27 @@
         const ok = test.filter(function (t) { return t.correct; }).length;
         return {
             spanFinal: maxCorrectSpan,
-            accuracy: test.length ? ok / test.length : 0,
             totalCorrect: ok,
             totalTrials: test.length
         };
     }
 
     function summaryFlanker(test) {
+        // v1.6.9: سه شرط — هم‌خوان / ناهم‌خوان / ناسازگار
         const con = test.filter(function (t) { return t.isCongruent && rtOf(t) > 0; });
-        const inc = test.filter(function (t) { return !t.isCongruent && rtOf(t) > 0; });
+        const inc = test.filter(function (t) { return !t.isCongruent && !t.isIncompatible && rtOf(t) > 0; });
+        const bad = test.filter(function (t) { return t.isIncompatible && rtOf(t) > 0; });
         const ok = test.filter(function (t) { return t.correct; }).length;
         const rtCon = mean(con.map(rtOf));
         const rtInc = mean(inc.map(rtOf));
+        const rtBad = mean(bad.map(rtOf));
         return {
             rtCongruent: rtCon,
             rtIncongruent: rtInc,
-            flankerEffect: (rtCon !== null && rtInc !== null) ? (rtInc - rtCon) : null,
+            rtIncompatible: rtBad,
+            // v1.6.9: اثر فلنکر = میانگین دو شرط دشوار − هم‌خوان
+            flankerEffect: (rtCon !== null && rtInc !== null && rtBad !== null)
+                ? (((rtInc + rtBad) / 2) - rtCon) : null,
             accuracy: test.length ? ok / test.length : 0,
             totalCorrect: ok,
             totalTrials: test.length
@@ -60,7 +65,9 @@
         const lures = test.filter(function (t) { return t.isLure; });
         const hits = targets.filter(function (t) { return t.correct; }).length;
         const misses = targets.filter(function (t) { return !t.correct; }).length;
-        const lureErr = lures.filter(function (t) { return t.responded; }).length;
+        // v1.6.8: خطای Lure = پاسخ به محرک فریبنده (که ناموفق ثبت شده)
+        const lureErr = lures.filter(function (t) { return !t.correct; }).length;
+        const crCount = test.filter(function (t) { return !t.isTarget && t.correct; }).length;
         const ok = test.filter(function (t) { return t.correct; }).length;
         const respondedAny = test.some(function (t) { return t.responded; });   // v1.5.9
         return {
@@ -68,7 +75,7 @@
             targetHits: hits,
             targetMisses: misses,
             lureErrors: lureErr,
-            accuracy: (!respondedAny || !test.length) ? 0 : (ok / test.length),
+            accuracy: (!respondedAny || !test.length) ? 0 : ((hits + crCount) / test.length),   // v1.6.8
             totalCorrect: ok,
             totalTrials: test.length
         };

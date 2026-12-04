@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neuron-club-v35';
+const CACHE_NAME = 'neuron-club-v47';
 const CORE_ASSETS = [
   './',
   './index.html',

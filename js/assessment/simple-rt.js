@@ -20,7 +20,9 @@
     const CFG = {
         delayMinMs: 1000,
         delayMaxMs: 3000,
-        stimMs: 500,              // مدت نمایش محرک = پنجرهٔ پاسخ
+        // v1.6.6: تمرین کندتر — نمایش ۱۰۰۰ms و پنجرهٔ ۲۰۰۰ms
+        get stimMs() { return (engineRef && engineRef.state && engineRef.state.phase === 'practice') ? 1000 : 500; },
+        get responseWindowMs() { return (engineRef && engineRef.state && engineRef.state.phase === 'practice') ? 2000 : 1500; },
         practiceRounds: 3,        // ⛔ ثبت نمی‌شود
         get testRounds() { return isChild() ? 30 : 60; },
         goRatio: 0.7,             // ۷۰٪ Go · ۳۰٪ No-Go
@@ -65,6 +67,14 @@
         const hint = document.getElementById('asm-srt-hint');
         if (hint) hint.innerText = '';
 
+        // v1.6.6: فقط محو شدن محرک
+        timers.push(clock.after(function () {
+            if (locked) return;
+            stimulusOn = false;
+            paintStimulus(false);
+        }, CFG.stimMs));
+
+        // v1.6.6: بسته شدن پنجرهٔ پاسخ → ثبت نتیجه
         timers.push(clock.after(function () {
             if (locked) return;
             locked = true;
@@ -72,13 +82,11 @@
             paintStimulus(false);
 
             if (currentIsGo) {
-                // Go بدون پاسخ → از قلم افتاده
                 engineRef.recordTrial(null, false, 'miss', { isGo: true, responded: false, stimMs: CFG.stimMs });
             } else {
-                // No-Go بدون کلیک → سرکوب موفق (پاسخ درست)
                 engineRef.recordTrial(null, true, null, { isGo: false, responded: false, stimMs: CFG.stimMs });
             }
-        }, CFG.stimMs));
+        }, CFG.responseWindowMs));
     }
 
     // -------------------------------------------------
@@ -86,28 +94,16 @@
     // -------------------------------------------------
     function respond() {
         if (!engineRef || locked) return;
-
-        // v1.4.9: کلیک پیش از ظهور محرک = پاسخ زودهنگام (ثبت خطا، بدون بازخورد)
-        if (!stimulusOn) {
-            engineRef.recordTrial(0, false, 'premature', { premature: true, isGo: currentIsGo });
-            return;
-        }
+        // v1.6.6: فقط داخل پنجرهٔ پاسخ معتبر است
+        if (engineRef.now() - onsetAt > CFG.responseWindowMs) return;
 
         const rt = Math.max(0, engineRef.now() - onsetAt);
         locked = true;
         stimulusOn = false;
         paintStimulus(false);
 
-        const tooFast = rt < CFG.minValidRtMs;
-        // v1.6.1: پاسخ فقط داخل پنجرهٔ ۵۰۰ms معتبر است
-        const isTimeout = (rt > CFG.stimMs + 50);
-
         if (currentIsGo) {
-            if (isTimeout || tooFast) {
-                engineRef.recordTrial(rt, false, 'premature',
-                    { isGo: true, responded: true, tooFast: tooFast, late: isTimeout });
-                playSound('wrong');
-            } else {
+            {
                 engineRef.recordTrial(rt, true, null,
                     { isGo: true, responded: true, stimMs: CFG.stimMs });
                 playSound('correct');

@@ -32,9 +32,15 @@
     return arr;
   }
 
-  function buildDeck(total, congruentCount) {
+  // v1.6.9: دستهٔ سه‌گانه — ۴۰٪ هم‌خوان · ۴۰٪ ناهم‌خوان · ۲۰٪ ناسازگار
+  function buildDeck(total) {
     const d = [];
-    for (let i = 0; i < total; i++) d.push(i < congruentCount);
+    const nCong = Math.round(total * 0.4);
+    const nInc = Math.round(total * 0.4);
+    const nBad = Math.max(0, total - nCong - nInc);
+    for (let i = 0; i < nCong; i++) d.push('congruent');
+    for (let i = 0; i < nInc; i++) d.push('incongruent');
+    for (let i = 0; i < nBad; i++) d.push('incompatible');
     return shuffle(d);
   }
 
@@ -58,12 +64,18 @@
         deckPhase = phase;
         deckIdx = 0;
         const total = (phase === 'practice') ? CFG.practiceRounds : CFG.testRounds;
-        deck = buildDeck(total, total / 2);
+        deck = buildDeck(total);
       }
-      const isCongruent = deck[deckIdx++];
-      const direction = Math.random() > 0.5 ? 'left' : 'right';
-      const flankerDir = isCongruent ? direction : (direction === 'left' ? 'right' : 'left');
-      return { direction, flankerDir, isCongruent };
+      const type = deck[deckIdx++];
+      const isIncompatible = (type === 'incompatible');
+      // v1.6.9: در ترایال ناسازگار، فلنکرها همیشه راست و هدف چپ است
+      const direction = isIncompatible ? 'left' : (Math.random() > 0.5 ? 'left' : 'right');
+      let flankerDir;
+      if (type === 'congruent') flankerDir = direction;
+      else if (type === 'incongruent') flankerDir = (direction === 'left') ? 'right' : 'left';
+      else flankerDir = 'right';                       // incompatible
+      const isCongruent = (type === 'congruent');
+      return { direction, flankerDir, isCongruent, isIncompatible, trialType: type };
     },
     renderRound(round, engine) {
       engineRef = engine;
@@ -76,7 +88,7 @@
       const row = flanker + flanker + center + flanker + flanker;
       // v1.4.8: شروع محرک دقیقاً قبل از تزریق فلش‌ها در DOM
       engine.markStimulusOnset();
-      stage.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:30px 0;color:var(--color-text)">' + row + '</div>' +
+      stage.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;gap:26px;margin:30px 0;color:var(--color-text)">' + row + '</div>' +
         '<div style="display:flex;align-items:center;justify-content:center;gap:12px">' +
         '<button class="asm-btn" onclick="window._flankerAns(\'left\')">چپ</button>' +
         '<button class="asm-btn" onclick="window._flankerAns(\'right\')">راست</button>' +
@@ -93,7 +105,11 @@
     if (timer) { clock.cancel(timer); timer = null; }
     const rt = engineRef.now() - engineRef.stimulusOnsetAt;
     const isCorrect = (ansDir === currentRound.direction);
-    engineRef.recordTrial(rt, isCorrect, isCorrect ? null : 'wrong_button', { isCongruent: currentRound.isCongruent });
+    engineRef.recordTrial(rt, isCorrect, isCorrect ? null : 'wrong_button', {
+      isCongruent: currentRound.isCongruent,
+      isIncompatible: !!currentRound.isIncompatible,
+      trialType: currentRound.trialType
+    });
     playSound(isCorrect ? 'win' : 'wrong');
   };
 

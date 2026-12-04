@@ -16,8 +16,8 @@
 
   const CFG = {
     practiceRounds: 4,
-    responseWindowMs: 2000,
-    practiceWindowMs: 3000,
+    responseWindowMs: 2500,   // v1.6.6
+    practiceWindowMs: 4000,   // v1.6.6
     switchEvery: 3,            // هر ۳ ترایال سرنخ عوض می‌شود
     get testRounds() { return isChild() ? 24 : 40; }
   };

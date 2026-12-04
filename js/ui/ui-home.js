@@ -10,6 +10,7 @@ const NAV_ROUTES = {
     album: { screen: 'screen-album', run: () => showAlbum() },
     family: { screen: 'screen-family', run: () => showFamilyLeaderboard() },
     settings: { screen: 'screen-settings', run: () => showSettings() },
+    train: { screen: 'screen-train', run: () => showTrainPage() },
 };
 
 // نگاشت صفحه → آیتم ناوبری
@@ -19,6 +20,7 @@ const SCREEN_TO_NAV = {
     'screen-album': 'album',
     'screen-family': 'family',
     'screen-settings': 'settings',
+    'screen-train': 'train',
     'screen-profile-select': 'home'
 };
 
@@ -129,7 +131,71 @@ function _fmtMinutes(seconds) {
     return toFa(m);
 }
 
+// v1.7.3: کارت‌های اولویت‌دار صفحهٔ خانه
+function renderHomeCards() {
+    if (typeof state === 'undefined' || !state) return;
+
+    // ---------- ۱) ارزیابی ----------
+    const a = document.getElementById('home-assessment-card');
+    if (a) {
+        if (state.assessmentCompleted) {
+            a.style.display = 'none';
+            a.innerHTML = '';
+        } else {
+            a.style.display = '';
+            const inProgress = state.assessmentStatus === 'in_progress';
+            a.innerHTML =
+                '<div class="home-card-title">ارزیابی شناختی</div>' +
+                '<p class="home-card-text">' + (inProgress
+                    ? 'شما یک ارزیابی نیمه‌کاره دارید'
+                    : 'برای شناخت توانایی‌های مغزی خود، ارزیابی را شروع کنید') + '</p>' +
+                '<button class="home-card-btn" type="button" onclick="startAssessment()">' +
+                    (inProgress ? 'ادامه ارزیابی' : 'شروع ارزیابی') + '</button>';
+        }
+    }
+
+    // ---------- ۲) هدف ----------
+    const g = document.getElementById('home-goal-card');
+    if (g) {
+        const gl = (typeof goalLabel === 'function') ? goalLabel() : null;
+        if (!gl) {
+            g.style.background = '';
+            g.innerHTML =
+                '<div class="home-card-title">انتخاب هدف</div>' +
+                '<p class="home-card-text">هدفت را انتخاب کن تا تمرین‌ها شخصی‌سازی شوند.</p>' +
+                '<button class="home-card-btn" type="button" onclick="showGoalSetting()">انتخاب هدف</button>';
+        } else {
+            g.style.background = gl.color + '1a';
+            g.innerHTML =
+                '<div class="home-card-title"><i data-lucide="' + gl.icon + '" style="color:' + gl.color + '"></i> هدف شما: ' + gl.name + '</div>' +
+                '<p class="home-card-text">' + (gl.message || '') + '</p>' +
+                '<button class="home-card-btn" type="button" onclick="showGoalSetting()">تغییر هدف</button>';
+        }
+    }
+
+    // ---------- ۳) تمرین امروز ----------
+    const w = document.getElementById('home-workout-card');
+    if (w) {
+        if (!w.querySelector('.dw-content')) {
+            w.innerHTML =
+                '<div class="dw-bg-shape"></div>' +
+                '<div class="dw-content">' +
+                    '<h2 class="dw-title">💪 تمرین امروز</h2>' +
+                    '<p class="dw-desc" id="dw-desc">۳ بازی برای تقویت مغزت آماده‌ست!</p>' +
+                    '<div class="dw-games" id="dw-games-preview"></div>' +
+                    '<button class="dw-btn" id="dw-start-btn" onclick="startDailyWorkout()">شروع تمرین 🚀</button>' +
+                '</div>';
+        }
+        w.style.display = 'block';
+        if (typeof renderDailyWorkoutCard === 'function') renderDailyWorkoutCard();
+    }
+
+    // v1.7.5: آیکون‌های Lucide داخل کارت‌های تازه‌ساخته‌شده رندر شوند
+    if (typeof refreshIcons === 'function') refreshIcons();
+}
+
 function renderHomeDashboard() {
+    renderHomeCards();
     const box = document.getElementById('home-dashboard');
     if (!box || typeof state === 'undefined' || !state) return;
 
@@ -142,22 +208,10 @@ function renderHomeDashboard() {
     const totalBadges = getTotalBadgeCount(state.ageGroup || 'child');
     const streak = state.streak || 0;
     const suggestion = _suggestGame();
-    const smeta = GAME_META[suggestion];
     const sLevel = Math.min(getLevel(suggestion), getMaxLevelForGame(suggestion, state.ageGroup || 'child'));
     const sMax = getMaxLevelForGame(suggestion, state.ageGroup || 'child');
 
     box.innerHTML = `
-        <div class="hd-hero" style="--i:0">
-            <div class="hd-hero-icon">
-                <i data-lucide="${smeta.icon}" style="width:26px;height:26px;color:#fff;"></i>
-            </div>
-            <div class="hd-hero-body">
-                <div class="hd-hero-kicker">بازی پیشنهادی</div>
-                <div class="hd-hero-title">${smeta.name}</div>
-                <div class="hd-hero-desc">${smeta.desc}</div>
-            </div>
-            <button class="hd-hero-btn" onclick="startGame('${suggestion}')">شروع بازی</button>
-        </div>
 
         <div class="hd-tile" style="--i:1">
             <span class="hd-tile-label">امروز</span>

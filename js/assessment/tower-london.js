@@ -83,25 +83,19 @@
   function renderStage() {
     const stage = document.getElementById('asm-stage');
     if (!stage) return;
-    const pegHtml = pegs.map(function (stack, i) {
-      const discs = stack.map(function (size) {
-        const w = 34 + size * 14;
-        const sel = (selected === i && size === stack[stack.length - 1]) ? ' outline:3px solid #111;' : '';
-        return '<div style="width:' + w + 'px;height:18px;border-radius:9px;background:' + COLORS[size] +
-          ';margin:3px auto 0;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);' + sel + '"></div>';
-      }).join('');
-      return '<div onclick="window._tlTap(' + i + ')" style="cursor:pointer;flex:1;display:flex;flex-direction:column;' +
-        'justify-content:flex-end;align-items:center;height:150px;border-bottom:5px solid #8a6a4f;' +
-        'border-radius:0 0 6px 6px;background:rgba(0,0,0,.03);">' +
-        '<div style="flex:1"></div>' + discs + '</div>';
-    }).join('');
 
     stage.innerHTML =
-      '<div style="text-align:center;margin:0 0 8px;font-size:13px;font-weight:700;">' +
-        'حداقل حرکات: ' + toFa(minMoves) + ' · حرکات تو: ' + toFa(moves) +
+      '<div class="asm-tl-board">' +
+        pegs.map(function (stack, i) {
+          return '<div class="asm-tl-peg' + (selected === i ? ' is-active' : '') + '" onclick="window._tlTap(' + i + ')">' +
+            stack.map(function (size) {
+              return '<div class="asm-tl-disc tl-size-' + size + (selected === i && size === stack[stack.length - 1] ? ' is-selected' : '') + '"></div>';
+            }).join('') +
+          '</div>';
+        }).join('') +
       '</div>' +
-      '<div style="display:flex;gap:10px;align-items:flex-end;margin:6px 0 10px;">' + pegHtml + '</div>' +
-      '<div style="text-align:center;"><button class="asm-btn" type="button" onclick="window._tlSkip()">رد کردن</button></div>';
+      '<div class="asm-tl-info">حداقل حرکات: ' + toFa(minMoves) + ' · حرکات تو: ' + toFa(moves) + '</div>' +
+      '<button class="asm-tl-skip" onclick="window._tlSkip()">رد کردن</button>';
   }
 
   function finishRound(solved) {

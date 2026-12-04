@@ -20,7 +20,7 @@
         stimMs: 500,           // مدت نمایش محرک
         soaMs: 2000,           // onset → onset
         practiceRounds: 6,     // ⛔ ثبت نمی‌شود
-        get testRounds() { return isChild() ? 30 : 60; },
+        get testRounds() { return isChild() ? 24 : 40; },   // v1.6.7
         targetRate: 0.30,      // ~۳۰٪ محرک‌ها هدف
         lureRate: 0.22,        // v1.4.9: ~۲۲٪ محرک‌های فریبنده (Jaeggi)
         get blockRounds() { return isChild() ? 15 : 30; },   // v1.6.0
@@ -28,7 +28,7 @@
         adaptiveDown: 0.5,         // d′ < ۰٫۵ ⟹ توقف
         practicePassRatio: 0.75,   // v1.5.0: آستانهٔ قبولی تمرین
         practiceMaxRetries: 2,    // حداکثر ۳ تلاش (۱ + ۲ تکرار)
-        get blockSize() { return isChild() ? 10 : 20; },   // v1.6.0
+        get blockSize() { return isChild() ? 24 : 40; },   // v1.6.7: یک بلوک، بدون استراحت
         restMs: 20000,            // استراحت بین‌بلوکی
         feedbackMs: 600
     };
@@ -49,7 +49,7 @@
         const lureRate = (rate >= 0.45) ? 0.20 : CFG.lureRate;   // تمرین: فریب کمتر
 
         const trials = Math.max(0, len - n);
-        const nTargets = Math.round(trials * rate);              // دقیقاً ۳۰٪
+        const nTargets = Math.round(trials * rate);              // v1.6.7: دقیقاً همین تعداد، بدون افزودنی
         const nLures = Math.min(Math.round(trials * lureRate), trials - nTargets);
 
         // v1.4.9: نقشهٔ نقش‌ها (هدف/فریب/خنثی) از پیش تعیین و درهم‌ریزی می‌شود
@@ -315,7 +315,7 @@
                 const len = (phase === 'practice') ? CFG.practiceRounds : CFG.testRounds;
                 seq = makeSequence(len + CFG.n, CFG.n,
                     (phase === 'practice') ? 0.5 : CFG.targetRate);
-                if (phase === 'practice') ensureTargets(seq, CFG.n, 2);
+                // v1.6.7: هیچ هدف اضافی ساخته نمی‌شود
                 idx = CFG.n;   // دو محرک اول همیشه غیرهدف
             }
 

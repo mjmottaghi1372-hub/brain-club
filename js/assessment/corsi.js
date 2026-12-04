@@ -17,7 +17,7 @@
     const CFG = {
         showMs: 500,          // روشن‌بودن هر بلوک
         gapMs: 500,           // فاصلهٔ تاریک بین بلوک‌ها
-        turnDelayMs: 600,     // مکث بعد از آخرین بلوک تا فعال‌شدن کلیک
+        turnDelayMs: 200,   // v1.6.6     // مکث بعد از آخرین بلوک تا فعال‌شدن کلیک
         practiceRounds: 2,    // ⛔ ثبت نمی‌شود
         practicePassRatio: 0.75,   // v1.5.3: آستانهٔ قبولی تمرین
         practiceMaxRetries: 2,

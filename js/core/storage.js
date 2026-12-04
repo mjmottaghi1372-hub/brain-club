@@ -19,8 +19,16 @@ function openDB() {
                 db.createObjectStore(STORE_NAME);
             }
         };
-        req.onsuccess = (e) => resolve(e.target.result);
+        req.onsuccess = (e) => {
+            const db = e.target.result;
+            // v1.7.6: اگر اتصال بسته شد، کش را پاک کن تا دفعهٔ بعد تازه باز شود
+            db.onclose = () => { _dbPromise = null; };
+            resolve(db);
+        };
         req.onerror = (e) => reject(e.target.error);
+    }).catch((err) => {
+        _dbPromise = null;   // اجازهٔ تلاش دوباره
+        throw err;
     });
     return _dbPromise;
 }
@@ -274,8 +282,19 @@ function validateDatabase(dbData) {
 }
 
 async function saveDatabase(dbData) {
-    try { await dbSet(STATE_KEY, dbData); }
-    catch(e) { console.error('DB save failed:', e); }
+    // v1.7.6: اگر اتصال در حال بسته شدن بود (InvalidStateError)، یک بار دیگر تلاش کن
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            await dbSet(STATE_KEY, dbData);
+            return;
+        } catch (e) {
+            const name = e && e.name ? e.name : '';
+            const retriable = (name === 'InvalidStateError' || name === 'TransactionInactiveError');
+            if (!retriable || attempt === 1) return;   // بی‌صدا رها کن
+            _dbPromise = null;                          // اتصال تازه
+            await new Promise((r) => setTimeout(r, 120));
+        }
+    }
 }
 
 async function wipeAllData() {

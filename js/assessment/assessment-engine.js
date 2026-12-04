@@ -81,7 +81,10 @@ const AssessmentEngine = (function () {
             const goHit = goTrials.filter((x) => x.correct).length;
             const misses = t.filter((x) => x.errorType === 'miss').length;
             const falseAlarm = t.filter((x) => x.errorType === 'false_alarm').length;
-            const correctAll = t.filter((x) => x.correct).length;
+            // v1.6.8: دقت واقعی = (Go Hits + No-Go CR) / Total
+            const goHits = t.filter((x) => x.isGo && x.correct).length;
+            const noGoCR = t.filter((x) => !x.isGo && x.correct).length;
+            const correctAll = goHits + noGoCR;
             return {
                 srt_median_rt: _median(rts),
                 srt_mean_rt: mean,
@@ -121,9 +124,10 @@ const AssessmentEngine = (function () {
         }
 
         if (gameKey === 'n-back') {
+            // v1.6.8: Hits/Misses/FA/CR بر اساس isTarget واقعی
             const hits = t.filter((x) => x.isTarget && x.correct).length;
-            const misses = t.filter((x) => x.errorType === 'miss').length;
-            const fa = t.filter((x) => x.errorType === 'false_alarm').length;
+            const misses = t.filter((x) => x.isTarget && !x.correct).length;
+            const fa = t.filter((x) => !x.isTarget && !x.correct).length;   // شامل خطای Lure
             const cr = t.filter((x) => !x.isTarget && x.correct).length;
             const nTarget = hits + misses;
             const nNonTarget = fa + cr;
@@ -137,6 +141,7 @@ const AssessmentEngine = (function () {
                 nback_misses: misses,
                 nback_false_alarms: fa,
                 nback_correct_rejections: cr,
+                nback_accuracy: t.length ? ((hits + cr) / t.length) : 0,   // v1.6.8
                 nback_hit_rate: hr,
                 nback_false_alarm_rate: far,
                 nback_dprime: didNothing ? -1 : (_z(hr) - _z(far)),   // v1.5.9: جریمهٔ عدم پاسخ

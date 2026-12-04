@@ -445,7 +445,6 @@ function updateMenuDisplay() {
     if (typeof renderAssessmentResume === 'function') renderAssessmentResume();
     if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
     renderDailyWorkoutCard();
-    renderLumosityGrid();
     refreshIcons();
 
     setTimeout(() => {
@@ -534,8 +533,17 @@ function cycleTheme() {
     showMascotMessage('تم ' + names[next] + ' فعال شد 🎨', 2200);
 }
 
+
+// صفحهٔ تمرین‌ها (v1.7.2)
+function showTrainPage() {
+    history.pushState({ page: 'train' }, '');
+    showScreen('screen-train');
+    renderLumosityGrid();
+    refreshIcons();
+}
+
 function renderLumosityGrid() {
-    const container = document.getElementById('menu-games-grid');
+    const container = document.getElementById('train-games-grid');
     if (!container) return;
     container.innerHTML = '';
 
@@ -713,7 +721,8 @@ function showAlbum() {
 
 
 function renderDailyWorkoutCard() {
-    const card = document.getElementById('daily-workout-card');
+    // v1.7.3: کارت تمرین داخل کارت خانه رندر می‌شود
+    const card = document.getElementById('home-workout-card');
     const preview = document.getElementById('dw-games-preview');
     const desc = document.getElementById('dw-desc');
     const btn = document.getElementById('dw-start-btn');
@@ -778,6 +787,9 @@ function generateSmartWorkout() {
         }
     }
 
+    // v1.7.4: هدف کاربر بالاترین وزن را دارد
+    const targetDomain = (state && state.userGoal) ? state.userGoal : null;
+
     let candidates = validGames.map(key => {
         const lvl = getLevel(key);
         const domain = GAME_META[key].domain;
@@ -786,7 +798,9 @@ function generateSmartWorkout() {
         if (state.assessmentCompleted && domainPriorities[domain] !== undefined) {
             assessmentPriority = domainPriorities[domain] * 0.8;
         }
-        let totalPriority = basePriority + assessmentPriority + Math.random() * 5;
+        // v1.7.4: اگر دامنهٔ بازی همان هدف کاربر باشد، ۵۰ امتیاز اضافه
+        const goalBonus = (targetDomain && domain === targetDomain) ? 50 : 0;
+        let totalPriority = basePriority + assessmentPriority + goalBonus + Math.random() * 5;
         return { key, domain, priority: totalPriority };
     });
 
@@ -1401,6 +1415,14 @@ function runAssessmentSession(game, key) {
             },
             onPhase: function (phase, meta) { renderAssessmentPhase(phase, game, box, meta); },
             onEnd: function (res) {
+                // v1.6.6: خروج کاربر → بازگشت به منو بدون پرش از تسک
+                if (res.reason === 'aborted') {
+                    window.isInAssessment = false;
+                    state.assessmentStatus = 'in_progress';
+                    saveState();
+                    goToMenu();
+                    return;
+                }
                 // v1.5.2: گزارش پایان تسک + ذخیره در تاریخچه
                 const taskKey = res.key || key;
                 // v1.5.4: اگر کاربر در تمرین خارج شده، آزمونی ثبت نشده است
@@ -1479,7 +1501,6 @@ function renderAssessmentPhase(phase, game, box, meta) {
             '<h2>تمرین کافی نبود</h2>' +
             '<p>دقت شما در تمرین به حد قبولی نرسید. می‌توانید با آگاهی ادامه دهید یا از ارزیابی خارج شوید.</p>' +
             '<button class="asm-start-btn" type="button" onclick="window.__asmContinueAfterPractice()">ادامه به آزمون</button>' +
-            '<button class="asm-start-btn" type="button" onclick="window.__asmQuitAfterPractice()">خروج از ارزیابی</button>' +
             '</div>';
         return;
     }
@@ -1589,12 +1610,13 @@ function scoreToPercent(key, sc) {
         return clamp(((sc.corsi_span_max || 0) / 9) * 100);
     }
     if (key === 'srt') {
+        // v1.6.8: دقت واقعی (Go Hits + No-Go CR) وزن اصلی را دارد
         const rt = sc.srt_median_rt || 900;
         const speed = clamp(((1200 - rt) / 900) * 100);
-        const acc = (sc.srt_accuracy !== undefined && sc.srt_accuracy !== null) ? sc.srt_accuracy : null;
+        const acc = (typeof sc.srt_accuracy === 'number') ? sc.srt_accuracy : null;
         if (acc === null) return speed;
         const fa = sc.srt_false_alarm_rate || 0;
-        return clamp(acc * 100 * 0.7 + speed * 0.3 - fa * 30);
+        return clamp(acc * 100 * 0.8 + speed * 0.2 - fa * 20);
     }
     if (key === 'tower-london') {
         // v1.6.3: دقت + جریمهٔ حرکات اضافی
@@ -1741,29 +1763,104 @@ function showAssessmentResult() {
         container.appendChild(row);
     });
 
-    // v1.5.4: جزئیات عددی هر تسک از تاریخچهٔ debrief
-    const hist = Array.isArray(state.assessmentHistory) ? state.assessmentHistory.slice(-4) : [];
-    if (hist.length) {
-        const detail = document.createElement('div');
-        detail.style.cssText = 'margin-top:18px; text-align:right;';
-        let dh = '<div style="font-weight:800; margin-bottom:8px;">جزئیات هر آزمون</div>';
-        hist.forEach(function (en) {
-            const s = en.summary || {};
-            const num = function (v, unit) {
-                return (v == null) ? '—' : (Math.round(v * (unit === 'pct' ? 100 : 1)) + (unit === 'pct' ? '٪' : ''));
-            };
-            let line = '';
-            if (en.taskKey === 'corsi') line = 'span نهایی: ' + num(s.spanFinal) + ' · دقت: ' + num(s.accuracy, 'pct');
-            else if (en.taskKey === 'flanker') line = 'اثر تداخل: ' + num(s.flankerEffect) + 'ms · دقت: ' + num(s.accuracy, 'pct');
-            else if (en.taskKey === 'srt') line = 'پاسخ زودهنگام: ' + num(s.prematureCount) + ' · دقت Go: ' + num(s.accuracyGo, 'pct');
-            else if (en.taskKey === 'n-back') line = 'هدف درست: ' + num(s.targetHits) + ' · خطای Lure: ' + num(s.lureErrors) + ' · دقت: ' + num(s.accuracy, 'pct');
-            else line = 'دقت: ' + num(s.accuracy, 'pct');
-            dh += '<div style="font-size:13px; padding:6px 0; border-bottom:1px solid rgba(0,0,0,.08);">' +
-                '<strong>' + (en.taskKey) + '</strong> — ' + line + '</div>';
-        });
-        detail.innerHTML = dh;
-        container.appendChild(detail);
+    // v1.7.0: گزارش بالینی متنی
+    const report = document.createElement('div');
+    report.className = 'asm-report-box';
+
+    function verdictOf(p) {
+        if (p > 80) return { text: 'عملکرد عالی — در محدودهٔ بالای نرمال', tone: '#00875f' };
+        if (p >= 50) return { text: 'عملکرد متوسط — در محدودهٔ طبیعی', tone: '#b35309' };
+        return { text: 'نیاز به تمرین — در محدودهٔ پایین نرمال', tone: '#c0392b' };
     }
+
+    let rh = '<div class="asm-report-title">تحلیل عملکرد</div>';
+    testedDomains.forEach(function (domainKey) {
+        const domain = DOMAINS[domainKey];
+        if (!domain) return;
+        const p = Math.round(profile[domainKey] || 0);
+        const verd = verdictOf(p);
+        rh += '<div class="asm-report-row">' +
+            '<div class="asm-report-head">' +
+                '<span class="asm-report-name"><i data-lucide="' + domain.icon + '" style="color:' + domain.color + '"></i> ' + domain.name + '</span>' +
+                '<span class="asm-report-pct" style="color:' + verd.tone + '">' + toFa(p) + '٪</span>' +
+            '</div>' +
+            '<div class="asm-report-text">' + verd.text + '</div>' +
+        '</div>';
+    });
+
+    // پاراگراف عددی هر تسک
+    const histR = Array.isArray(state.assessmentHistory) ? state.assessmentHistory.slice(-6) : [];
+    const sentences = histR.map(function (en) {
+        const s = en.summary || {};
+        const n = function (x, u) {
+            if (x === null || x === undefined) return '—';
+            return Math.round(u === 'pct' ? x * 100 : x) + (u === 'pct' ? '٪' : '');
+        };
+        if (en.taskKey === 'corsi') return 'حافظهٔ کاری فضایی: به سطح ' + n(s.spanFinal) + ' رسیدید که نشان‌دهندهٔ نگه‌داری توالی فضایی است.';
+        if (en.taskKey === 'flanker') return 'توجه انتخابی: دقت ' + n(s.accuracy, 'pct') + ' و اثر تداخل ' + n(s.flankerEffect) + ' میلی‌ثانیه — هرچه کمتر، کنترل توجه بهتر.';
+        if (en.taskKey === 'n-back') return 'حافظهٔ کاری: ' + n(s.targetHits) + ' هدف درست، ' + n(s.targetMisses) + ' هدف از دست رفته و ' + n(s.lureErrors) + ' خطای فریب.';
+        if (en.taskKey === 'srt') return 'سرعت پردازش: دقت Go ' + n(s.accuracyGo, 'pct') + ' و دقت No-Go ' + n(s.accuracyNoGo, 'pct') + ' با میانگین واکنش ' + n(s.rtGo) + ' میلی‌ثانیه.';
+        if (en.taskKey === 'task-switching') return 'انعطاف‌پذیری: هزینهٔ تغییر ' + n(s.switchCost) + ' میلی‌ثانیه — فاصلهٔ زمان پاسخ در شرایط تغییر قاعده.';
+        if (en.taskKey === 'tower-london') return 'حل مسئله: ' + n(s.optimalCount) + ' از ' + n(s.totalTrials) + ' مورد بهینه و میانگین ' + n(s.extraMovesAvg) + ' حرکت اضافی.';
+        return '';
+    }).filter(Boolean);
+
+    // v1.7.1: تحلیل بوم‌شناختی — معنای نتایج در زندگی روزمره
+    const ECO = {
+        working_memory: {
+            high: 'شما به‌راحتی می‌توانید چند بخش از یک دستورالعمل را همزمان در ذهن نگه دارید. مثلاً وقتی کسی آدرس می‌دهد و شما باید شماره تلفن را هم به خاطر بسپارید، معمولاً گیج نمی‌شوید.',
+            mid: 'در کارهای روزمره عملکرد طبیعی دارید. ممکن است هنگام انجام دو کار همزمان (مثل گوش دادن به پادکست و نوشتن ایمیل) کمی کندتر شوید.',
+            low: 'ممکن است گاهی وسط یک مکالمه طولانی، موضوع را فراموش کنید یا برای پیدا کردن کلیدهایتان وقت بگذارید. استفاده از لیست کارها می‌تواند کمک‌کننده باشد.'
+        },
+        attention: {
+            high: 'شما به‌خوبی می‌توانید روی یک موضوع تمرکز کنید. مثلاً در یک کافه شلوغ، می‌توانید روی مطالعه خود تمرکز کنید و صدای پس‌زمینه مزاحمتان نشود.',
+            mid: 'معمولاً می‌توانید تمرکز خود را حفظ کنید، اما در محیط‌های پر سر و صدا یا با نوتیفیکیشن‌های زیاد، کمی راحت‌تر حواستان پرت می‌شود.',
+            low: 'ممکن است در محیط‌های شلوغ یا هنگام مطالعه، حواس‌تان به‌راحتی پرت شود. استفاده از هدفون یا کار در محیط آرام می‌تواند کمک کند.'
+        },
+        processing_speed: {
+            high: 'شما معمولاً به‌سرعت واکنش نشان می‌دهید. مثلاً در رانندگی یا وقتی کسی ناگهان عبور می‌کند، سریع تصمیم می‌گیرید.',
+            mid: 'سرعت پردازش شما در محدوده طبیعی است و برای اکثر کارهای روزمره کافی است.',
+            low: 'ممکن است برای واکنش به موقعیت‌های سریع کمی به زمان بیشتری نیاز داشته باشید. این طبیعی است و با تمرین قابل بهبود است.'
+        },
+        flexibility: {
+            high: 'شما به‌راحتی بین کارهای مختلف جابه‌جا می‌شوید. مثلاً اگر وسط یک کار مهم، تلفن زنگ بزند، بعد از مکالمه سریعاً به کار برمی‌گردید.',
+            mid: 'می‌توانید با تغییرات کنار بیایید، اما هنگام تغییر ناگهانی یک برنامه (مثل تغییر مسیر در رانندگی) کمی زمان برای تطبیق نیاز دارید.',
+            low: 'ممکن است ترجیح دهید کارها طبق روال همیشگی پیش بروند. تغییرات ناگهانی یا قطع شدن وسط یک کار، کمی چالش‌برانگیز است.'
+        },
+        problem_solving: {
+            high: 'معمولاً قبل از اقدام، مراحل حل مسئله را در ذهن برنامه‌ریزی می‌کنید. مثلاً اگر وسیله‌ای خراب شود، اول ابزار لازم را آماده می‌کنید.',
+            mid: 'مسائل روزمره را به‌خوبی حل می‌کنید، اما در مسائل پیچیده یا چندمرحله‌ای (مثل برنامه‌ریزی سفر) نیاز به زمان بیشتر دارید.',
+            low: 'ممکن است گاهی سریع وارد عمل شوید و بعداً متوجه شوید راه بهتری بود. یادداشت کردن مراحل و کمی مکث قبل از تصمیم‌گیری می‌تواند مفید باشد.'
+        }
+    };
+
+    rh += '<div class="asm-report-sub">این نتایج در زندگی روزمره چه معنایی دارد؟</div>' +
+          '<div class="asm-eco-grid">';
+    testedDomains.forEach(function (dk) {
+        const dm = DOMAINS[dk];
+        const e = ECO[dk];
+        if (!dm || !e) return;
+        const p = Math.round(profile[dk] || 0);
+        const txt = (p > 75) ? e.high : (p >= 50 ? e.mid : e.low);
+        rh += '<div class="asm-eco-card">' +
+            '<div class="asm-eco-head">' +
+                '<span class="asm-eco-name"><i data-lucide="' + dm.icon + '" style="color:' + dm.color + '"></i> ' + dm.name + '</span>' +
+                '<span class="asm-eco-pct" style="color:' + dm.color + '">' + toFa(p) + '٪</span>' +
+            '</div>' +
+            '<div class="asm-eco-text">' + txt + '</div>' +
+        '</div>';
+    });
+    rh += '</div>';
+
+    if (sentences.length) {
+        rh += '<div class="asm-report-sub">جزئیات آزمون‌ها</div>';
+        sentences.forEach(function (line) {
+            rh += '<div class="asm-report-text" style="margin-bottom:6px">• ' + line + '</div>';
+        });
+    }
+
+    report.innerHTML = rh;
+    container.appendChild(report);
 
     setTimeout(() => {
         document.querySelectorAll('.domain-bar-fill').forEach(bar => {
