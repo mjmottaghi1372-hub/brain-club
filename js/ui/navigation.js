@@ -535,11 +535,68 @@ function cycleTheme() {
 
 
 // صفحهٔ تمرین‌ها (v1.7.2)
+
+// ===== حالت دیباگ (v1.8.4) =====
+function toggleDebugMode() {
+    state.debugMode = !state.debugMode;
+    if (typeof saveState === 'function') saveState();
+    showTrainPage();
+}
+
+function startDebugTask(key) {
+    if (!ASSESSMENT_META[key]) return;
+    window.__debugTask = true;
+    window.isInAssessment = true;
+    state.currentAssessmentQueue = [key];
+    state.currentAssessmentIndex = 0;
+    state.assessmentStatus = 'in_progress';
+    startAssessmentGame(key);
+}
+
+function renderDebugBar() {
+    const host = document.getElementById('screen-train');
+    if (!host) return;
+    let bar = document.getElementById('debug-bar');
+    const on = !!state.debugMode;
+    const tasks = ['corsi', 'flanker', 'n-back', 'srt', 'task-switching', 'tower-london'];
+    let html = '<div style="display:flex;justify-content:flex-end;margin-bottom:8px;">' +
+        '<button type="button" onclick="toggleDebugMode()" style="font-size:11px;font-weight:800;padding:6px 12px;border-radius:999px;border:1px solid ' + (on ? '#d63031' : '#ccc') + ';background:' + (on ? '#ffecec' : 'transparent') + ';color:' + (on ? '#d63031' : '#666') + ';cursor:pointer;">' +
+        (on ? '● حالت دیباگ روشن' : '⚙ حالت دیباگ') + '</button></div>';
+    if (on) {
+        html += '<div id="debug-tasks" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">';
+        tasks.forEach(function (k) {
+            html += '<button type="button" onclick="startDebugTask(\'' + k + '\')" style="font-size:11px;padding:6px 10px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer;">' +
+                (ASSESSMENT_META[k].name || k) + '</button>';
+        });
+        html += '</div>';
+    }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'debug-bar'; host.insertBefore(bar, host.firstChild); }
+    bar.innerHTML = html;
+}
+
 function showTrainPage() {
     history.pushState({ page: 'train' }, '');
     showScreen('screen-train');
     renderLumosityGrid();
+    renderDebugBar();
+    renderDebugNavItem();
     refreshIcons();
+}
+
+// v1.8.4: در حالت دیباگ، میان‌بر تاور لندن در نوار پایین
+function renderDebugNavItem() {
+    const nav = document.getElementById('app-nav');
+    if (!nav) return;
+    const existing = document.getElementById('nav-debug-tower');
+    if (!state.debugMode) { if (existing) existing.remove(); return; }
+    if (existing) return;
+    const btn = document.createElement('button');
+    btn.id = 'nav-debug-tower';
+    btn.className = 'app-nav-item';
+    btn.setAttribute('aria-label', 'دیباگ: حل مسئله');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M8 6h8"/><path d="M8 12h8"/></svg><span>تاور</span>';
+    btn.onclick = function () { startDebugTask('tower-london'); };
+    nav.appendChild(btn);
 }
 
 function renderLumosityGrid() {
@@ -753,9 +810,9 @@ function renderDailyWorkoutCard() {
         if (state.assessmentCompleted) {
             desc.innerText = 'این ۳ بازی بر اساس ارزیابی اولیه انتخاب شدن تا روی نقاط ضعفت کار کنیم! 🧠';
         } else {
-            desc.innerText = '۳ بازی برای تقویت مغزت آماده‌ست!';
+            desc.innerText = '۳ بازی آماده‌ست تا مغزت رو تقویت کنی!';
         }
-        btn.innerText = 'شروع تمرین 🚀';
+        btn.innerHTML = 'شروع تمرین <i data-lucide="rocket" style="width:18px;height:18px;margin-right:6px;"></i>';
         btn.disabled = false;
     }
 
@@ -768,6 +825,7 @@ function renderDailyWorkoutCard() {
         div.innerHTML = `<i data-lucide="${meta.icon}"></i>`;
         preview.appendChild(div);
     });
+    if (typeof refreshIcons === 'function') refreshIcons();   // v1.8.2
 }
 
 function generateSmartWorkout() {
@@ -788,7 +846,7 @@ function generateSmartWorkout() {
     }
 
     // v1.7.4: هدف کاربر بالاترین وزن را دارد
-    const targetDomain = (state && state.userGoal) ? state.userGoal : null;
+    const targetGoals = (state && Array.isArray(state.userGoals)) ? state.userGoals : [];
 
     let candidates = validGames.map(key => {
         const lvl = getLevel(key);
@@ -799,7 +857,7 @@ function generateSmartWorkout() {
             assessmentPriority = domainPriorities[domain] * 0.8;
         }
         // v1.7.4: اگر دامنهٔ بازی همان هدف کاربر باشد، ۵۰ امتیاز اضافه
-        const goalBonus = (targetDomain && domain === targetDomain) ? 50 : 0;
+        const goalBonus = (targetGoals.indexOf(domain) !== -1) ? 50 : 0;   // v1.8.6
         let totalPriority = basePriority + assessmentPriority + goalBonus + Math.random() * 5;
         return { key, domain, priority: totalPriority };
     });
@@ -1208,7 +1266,7 @@ function renderGoalOptions() {
         const domain = DOMAINS[domainKey];
         const message = (typeof getGoalMessage === 'function') ? getGoalMessage(domainKey, ageGroup) : 
             ((GOAL_MESSAGES[domainKey] || {})[ageGroup === 'child' ? 'child' : 'adult'] || '');
-        const selected = state.userGoal === domainKey;
+        const selected = (Array.isArray(state.userGoals) ? state.userGoals : []).indexOf(domainKey) !== -1;
 
         const card = document.createElement('button');
         card.type = 'button';
@@ -1256,7 +1314,7 @@ function showGoalSetting() {
 // از صفحهٔ نتیجهٔ ارزیابی (یا هر جای دیگر) به هدف‌گذاری برو
 function goToGoalSetting() {
     // اگر کاربر قبلاً هدفی انتخاب کرده، مستقیم به منو
-    if (state.userGoal) { goToMenu(); return; }
+    if (Array.isArray(state.userGoals) && state.userGoals.length) { goToMenu(); return; }
     playSound('click');
     showGoalSetting();
 }
@@ -1264,30 +1322,45 @@ function goToGoalSetting() {
 // انتخاب هدف: ذخیره + بازگشت به منو
 function chooseGoal(domainKey) {
     if (!DOMAINS[domainKey]) return;
-    state.userGoal = domainKey;
+    if (!Array.isArray(state.userGoals)) state.userGoals = [];
+
+    // v1.8.6: toggle چندگانه
+    const at = state.userGoals.indexOf(domainKey);
+    if (at === -1) state.userGoals.push(domainKey);
+    else state.userGoals.splice(at, 1);
+
     state.userGoalAt = Date.now();
     saveState();
-    playSound('win');
+    playSound(at === -1 ? 'win' : 'click');
     if (typeof haptic === 'function') haptic('level');
 
-    // علامت‌گذاری بصری کوتاه قبل از رفتن
     document.querySelectorAll('.goal-card').forEach(function (c) {
-        const on = c.getAttribute('data-domain') === domainKey;
+        const on = state.userGoals.indexOf(c.getAttribute('data-domain')) !== -1;
         c.classList.toggle('is-selected', on);
         c.setAttribute('aria-checked', on ? 'true' : 'false');
     });
 
-    setTimeout(function () { goToMenu(); }, 260);
+    // دکمهٔ ادامه (یک‌بار ساخته می‌شود)
+    let bar = document.getElementById('goal-continue-bar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'goal-continue-bar';
+        bar.style.cssText = 'margin:16px auto 0;text-align:center;';
+        bar.innerHTML = '<button type="button" class="domain-tab" style="font-size:14px;padding:10px 26px;" onclick="goToMenu()">ادامه</button>';
+        const host = document.getElementById('screen-goal-setting') || document.body;
+        host.appendChild(bar);
+    }
 }
 
 // برچسب کوتاه هدف برای هدر داشبورد
 function goalLabel() {
-    const g = state && state.userGoal;
+    const g = (state && Array.isArray(state.userGoals)) ? state.userGoals[0] : null;
     if (!g || !DOMAINS[g]) return null;
     const d = DOMAINS[g];
     const ageGroup = state.ageGroup || 'child';
     const msg = (typeof getGoalMessage === 'function') ? getGoalMessage(g, ageGroup) : '';
-    return { key: g, name: d.name, icon: d.icon, color: d.color, message: msg };
+    const extra = (state.userGoals.length > 1) ? (' +' + toFa(state.userGoals.length - 1)) : '';
+    return { key: g, name: d.name + extra, icon: d.icon, color: d.color, message: msg };
 }
 
 function startAssessment() {
@@ -1295,7 +1368,7 @@ function startAssessment() {
 
     // v1.5.6: توضیح پیش از شروع ارزیابی
     showModal('🧠 ارزیابی علمی شناختی',
-        'ارزیابی علمی شناختی شامل ۴ آزمون است (حافظه، توجه، سرعت، بازداری). این آزمون‌ها استاندارد هستند و حدود ۱۵ دقیقه طول می‌کنند.<br><br>' +
+        'ارزیابی علمی شناختی شامل ۵ آزمون است (حافظه، توجه، سرعت، بازداری). این آزمون‌ها استاندارد هستند و حدود ۱۵ دقیقه طول می‌کنند.<br><br>' +
         'برای بهترین نتیجه: در محیطی آرام و بدون مزاحمت باشید، با دقت گوش کنید و پاسخ دهید.',
         [
             { text: 'شروع', class: 'primary', action: () => { closeModal(); _startAssessmentFlow(); } },
@@ -1383,14 +1456,22 @@ function setAssessmentHeader(key) {
     const t = document.getElementById('asm-title');
     if (t && meta) t.innerText = meta.name;
     const pr = document.getElementById('asm-progress');
-    if (pr) pr.innerText = toFa(idx + 1) + ' از ' + toFa(total);
+    if (pr) {
+        // v1.8.7: شمارندهٔ تسک + ترایال در نوار بالای صفحه (بدون تداخل با innerHTML بازی)
+        const e = window.__assessmentEngine;
+        const ti = (e && e.state) ? e.state.trialIndex : 0;
+        const tt = (e && e.state) ? ((e.state.phase === 'practice') ? e.state.practiceTotal : e.state.testTotal) : 0;
+        pr.innerText = 'تسک ' + toFa(idx + 1) + ' از ' + toFa(total) + (tt ? (' · ترایال ' + toFa(Math.min(ti, tt)) + ' از ' + toFa(tt)) : '');
+    }
 }
 
 function runAssessmentSession(game, key) {
     const box = document.getElementById('asm-instructions');
     const stage = document.getElementById('asm-stage');
     const fb = document.getElementById('asm-feedback');
-    if (stage) stage.innerHTML = '';
+    if (stage) {
+        // v1.8.6: شمارندهٔ ترایال بالای صحنه
+    }
     if (fb) { fb.innerText = ''; fb.className = 'asm-feedback'; }
     if (box) {
         box.hidden = false;
@@ -1404,6 +1485,16 @@ function runAssessmentSession(game, key) {
         game: game,
         deps: {
             onTrial: function (trial, isPractice) {
+                // v1.8.6: به‌روزرسانی شمارندهٔ ترایال
+                // v1.8.7: شمارنده در #asm-progress (پایدار در برابر innerHTML مرحله)
+                const prEl = document.getElementById('asm-progress');
+                if (prEl && engineApi && engineApi.state) {
+                    const idxH = state.currentAssessmentIndex;
+                    const totH = (state.currentAssessmentQueue || []).length;
+                    const cur = engineApi.state.trialIndex;
+                    const tot = (engineApi.state.phase === 'practice') ? engineApi.state.practiceTotal : engineApi.state.testTotal;
+                    prEl.innerText = 'تسک ' + toFa(idxH + 1) + ' از ' + toFa(totH) + (tot ? (' · ترایال ' + toFa(Math.min(cur, tot)) + ' از ' + toFa(tot)) : '');
+                }
                 if (!isPractice || !fb) return;   // بازخورد فقط در تمرین
                 if (game.ownFeedback) return;     // v1.4.4: بازی خودش بازخورد می‌دهد
                 fb.innerText = trial.correct ? '✅ درست' : '❌ دوباره دقت کن';
@@ -1566,6 +1657,15 @@ window.__asmStartTest = function () {
 
 // پایان یک بازی ارزیابی → دامنه و مرحلهٔ بعد
 function finishAssessmentGame(key, scores) {
+    // v1.8.4: در حالت دیباگ، صف ارزیابی را دنبال نکن
+    if (window.__debugTask) {
+        window.__debugTask = false;
+        window.isInAssessment = false;
+        if (typeof clock !== 'undefined') clock.clearAll();
+        window.__assessmentEngine = null;
+        showTrainPage();
+        return;
+    }
     const meta = ASSESSMENT_META[key];
     if (meta) state.cognitiveProfile[meta.domain] = scoreToPercent(key, scores);
     state.currentAssessmentIndex++;
@@ -1588,7 +1688,7 @@ function completeAssessmentStep(failed) {
         state.assessmentStatus = 'in_progress';
         saveState();
         showModal('ارزیابی ناقص',
-            'شما ارزیابی را کامل نکردید. برای مشاهده پروفایل شناختی، باید هر ۴ آزمون را کامل کنید.',
+            'شما ارزیابی را کامل نکردید. برای مشاهده پروفایل شناختی، باید همهٔ آزمون‌ها را کامل کنید.',
             [{ text: 'باشه', class: 'primary', action: goToMenu }]);
         return;
     }
@@ -1619,10 +1719,12 @@ function scoreToPercent(key, sc) {
         return clamp(acc * 100 * 0.8 + speed * 0.2 - fa * 20);
     }
     if (key === 'tower-london') {
-        // v1.6.3: دقت + جریمهٔ حرکات اضافی
+        // v1.8.5: ۸۰٪ دقت حل + ۲۰٪ نرخ بهینگی
+        const valid = (typeof sc.tl_valid_trials === 'number') ? sc.tl_valid_trials : 0;
         const acc = (typeof sc.tl_accuracy === 'number') ? sc.tl_accuracy : 0;
-        const extra = (typeof sc.tl_extra_moves === 'number') ? sc.tl_extra_moves : 3;
-        return clamp(acc * 100 * 0.8 + Math.max(0, (3 - extra) / 3) * 20);
+        if (valid === 0 || acc <= 0) return 0;
+        const opt = (typeof sc.tl_optimal_rate === 'number') ? sc.tl_optimal_rate : 0;
+        return clamp(acc * 100 * 0.8 + opt * 100 * 0.2);
     }
     if (key === 'task-switching') {
         // v1.6.2: دقت بالا + هزینهٔ تغییر کم = امتیاز بالا
@@ -1861,6 +1963,13 @@ function showAssessmentResult() {
 
     report.innerHTML = rh;
     container.appendChild(report);
+
+    // v1.8.7: هشدار علمی
+    const disc = document.createElement('div');
+    disc.innerHTML = '<div style="margin-top:24px; padding:16px; background:#f8f9fa; border-radius:12px; font-size:12px; color:#666; line-height:1.8; text-align:right; border-right:4px solid #0984e3;">' +
+        '<strong>توجه:</strong> این ارزیابی یک ابزار غربالگری اولیه برای سنجش عملکرد شناختی است و جایگزین تشخیص بالینی نیست. نمرات شما نشان‌دهنده عملکرد نسبی شما در این لحظه است.' +
+        '</div>';
+    container.appendChild(disc);
 
     setTimeout(() => {
         document.querySelectorAll('.domain-bar-fill').forEach(bar => {

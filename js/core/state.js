@@ -59,6 +59,12 @@ async function initState() {
         state.assessmentStatus = state.assessmentCompleted ? 'completed' : 'not_started';
     }
     if (state.assessmentProgress === undefined) state.assessmentProgress = null;
+    if (state.debugMode === undefined) state.debugMode = false;   // v1.8.4: حالت دیباگ
+    // v1.8.6: مهاجرت از هدف تک‌مقداری به آرایه
+    if (!Array.isArray(state.userGoals)) {
+        state.userGoals = state.userGoal ? [state.userGoal] : [];
+    }
+    if (state.userGoal !== undefined) delete state.userGoal;
     // v1.5.2: تاریخچهٔ گزارش‌های پایان تسک
     if (!Array.isArray(state.assessmentHistory)) state.assessmentHistory = [];
     if (!state.assessmentData || typeof state.assessmentData !== 'object') {

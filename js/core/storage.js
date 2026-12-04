@@ -115,7 +115,7 @@ function createDefaultState(roleId, name = '', avatar = '👤', ageOrGroup = 'ch
         avatar: avatar,
         ageGroup: ageGroup,      // از سن محاسبه می‌شود (v1.4.1)
         age: age,                // سن دقیق (اختیاری)
-        userGoal: null,          // دامنهٔ هدف انتخاب‌شده (v1.4.1)
+        userGoals: [],           // v1.8.6: اهداف انتخاب‌شده (چندگانه)
         version: 3,
         totalScore: 0,
         dailyScore: 0,      // 👈 امتیاز روزانه جدید

@@ -2,7 +2,8 @@
 
 > **فایل حافظهٔ پروژه (Context File).**
 > هر توسعه‌دهنده یا هوش مصنوعی دیگری که روی این پروژه کار می‌کند، باید ابتدا این فایل را بخواند.
-> آخرین به‌روزرسانی: نسخه **۱٫۴٫۲** — ۴۶۸ تست سبز.
+> آخرین به‌روزرسانی: نسخه **۱٫۸٫۴** — ۴۳۴ تست سبز / ۳۲ ناموفق (بدهی تست‌های قدیمی؛ §۸٫۳).
+> وضعیت استقرار: `CACHE_NAME = neuron-club-v52`
 
 ---
 
@@ -15,6 +16,7 @@
 5. [تست‌ها](#۵-تست‌ها-testing)
 6. [فرایند بیلد](#۶-نحوهٔ-بیلد-کردن-build-process)
 7. [قواعد طلایی و دام‌ها](#۷-قواعد-طلایی-و-دام‌های-شناخته‌شده)
+8. [تاریخچهٔ نسخه‌ها v1.5–v1.8](#۸-تاریخچهٔ-نسخهها-v15--v18)
 
 ---
 
@@ -757,13 +759,75 @@ npm run build      # = node build.js
 
 | معیار | وضعیت |
 |---|---|
-| تست | ۴۶۸ سبز / ۰ ناموفق |
-| Lighthouse Performance (mobile) | ۰٫۹۱–۰٫۹۹ |
+| تست | ۴۳۴ سبز / ۳۲ ناموفق (بدهی تست، §۸٫۳) |
+| Lighthouse Performance (mobile) | آخرین اندازه‌گیری: ۰٫۹۱–۰٫۹۹ (پس از v1.5 بازسنجی نشده) |
 | Lighthouse Accessibility | **۱٫۰** |
 | Lighthouse PWA | **۱٫۰** |
 | LCP / CLS | ۱٫۳–۱٫۶s / ۰ |
 | خطای کنسول | ۰ |
 | درخواست ۴۰۴ | ۰ |
+
+---
+
+---
+
+## ۸. تاریخچهٔ نسخه‌ها v1.5–v1.8
+
+### ۸٫۱ خلاصهٔ تغییرات بنیادین
+
+| حوزه | وضعیت v1.8.4 |
+|---|---|
+| **CSS** | چهار ماژول مستقل: `css/base.css` → `css/ui.css` → `css/games.css` → `css/assessment.css`. `build.js` آن‌ها را به همین ترتیب می‌خواند. `css/style.css` فقط یک مانیفست `@import` است (برای fallback) و **منبع حقیقت نیست**. |
+| **سبد ارزیابی** | ۶ تسک ثبت‌شده: `corsi` · `flanker` · `n-back` · `srt` · `task-switching` · `tower-london` — `child`: corsi, flanker, srt, task-switching, tower-london · `adult`: flanker, srt, n-back, task-switching, tower-london |
+| **حذف‌شده‌ها** | `day-night-stroop` و `classic-stroop` کاملاً ح ذف شدند (فایل، META، سبد، شاخهٔ `computeScores`، `scoreToPercent`، کش SW). |
+| **گزارش پایان تسک** | ماژول خالص `js/assessment/debrief.js` با `Debrief.computeSummary(taskKey, trials)` — باید در `BUNDLE_ORDER` باشد وگرنه `window.Debrief` تعریف نمی‌شود. |
+| **تاریخچه** | `state.assessmentHistory = [{ taskKey, date, summary }]` — در `onEnd` پر و با `saveDatabase` ذخیره می‌شود. |
+| **رابط خانه** | `#home-assessment-card` → `#home-goal-card` → `#home-workout-card` → `#home-dashboard` (به ترتیب اولویت). گرید بازی‌ها به تب مستقل `#screen-train` منتقل شد. |
+| **حالت دیباگ** | `state.debugMode` + `renderDebugBar()` در صفحهٔ تمرین‌ها: اجرای مستقیم هر ۶ تسک بدون طی کردن صف ارزیابی (`startDebugTask`). |
+
+### ۸٫۲ قواعد علمی پیاده‌سازی‌شده (هر تسک)
+
+- **Corsi** — چیدمان نامنظم درصدی (`LAYOUT` با ۹ مختصات)، `showMs 500` / `gapMs 500` / `turnDelayMs 200`،
+  staircase: ۲ پاسخ درست متوالی ⟹ `curSpan++`؛ ۲ خطای متوالی ⟹ `engineRef.end('completed')`؛
+  `testRounds: isChild() ? 8 : 14`، ثبت `iti` / `itiMean` برای هر کوشش.
+- **Flanker (Ridderinkhof)** — سه شرط: `congruent` ۴۰٪ · `incongruent` ۴۰٪ · `incompatible` ۲۰٪
+  (در ناسازگار: فلنکرها همیشه راست، هدف چپ). فلش‌های SVG، پنجرهٔ پاسخ ۱۵۰۰ms (تمرین ۳۰۰۰ms)،
+  `flankerEffect = mean(inc, incompat) − congruent`.
+- **N-Back** — `n = 1`، اهداف دقیقاً `round(trials × 0.30)`، Lure حدود ۲۲٪ (برابر با `n±1` و **نه** `n`)،
+  تمرین با `practiceSoaMs = 3000`، بلوک ۳۰تایی، انطباقی Jaeggi: `d′ ≥ 1.5` ⟹ ۲-Back (تمدید `testTotal`)؛
+  `d′ < 0.5` ⟹ `end('low_accuracy')`. `d′` برای «هیچ کاری نکردن» = **−۱**.
+- **Go/No-Go** — نمایش `stimMs` (۵۰۰ / تمرین ۱۰۰۰) و پنجرهٔ پاسخ `responseWindowMs` (۱۵۰۰ / تمرین ۲۰۰۰)
+  جداگانه‌اند؛ دو تایمر `clock.after` مستقل. پاسخ فقط داخل پنجره معتبر است؛ `premature` تنها برای RT < ۱۰۰ms.
+- **Task Switching** — سرنخ «رنگ/شکل» هر ۳ ترایال عوض می‌شود؛ پنجره ۲۵۰۰ms (تمرین ۴۰۰۰ms)؛
+  `switchCost = median(RT switch) − median(RT repeat)`.
+- **Tower of London** — ۳ میله با ظرفیت ۳/۲/۱، حداقل حرکات با **BFS** محاسبه می‌شود (`DIST` روی ۲۷ حالت)،
+  ۸ سطح از آسان به سخت، ۲ شکست متوالی ⟹ `end('low_accuracy')` با الگوی `extra.endAfterThis`.
+
+### ۸٫۳ بدهی تست (۳۲ ناموفق)
+
+پس از بازطراحی‌های v1.5–v1.8، تست‌های نوشته‌شده برای نسخه‌های قدیمی به‌روز نشده‌اند و **کد سالم است**.
+دسته‌های شکست:
+
+1. **سبد ارزیابی** — انتظار سبد ۲/۳ تایی؛ اکنون ۵ تایی است.
+2. **اعداد ترایال** — تست‌ها ۱۶/۲۴/۱۴ را هاردکد کرده‌اند؛ مقادیر فعلی ۴۰/۶۰/۸-۱۴ و وابسته به `isChild()`.
+3. **ساختار UI خانه** — انتظار `#dash-resume`، `#home-dashboard`، `#daily-workout-card` که حذف/جابه‌جا شدند.
+4. **پنجره‌های پاسخ** — انتظار ۲۰۰۰ms برای SRT/Flanker؛ اکنون ۱۵۰۰/۲۵۰۰.
+
+### ۸٫۴ دام‌های تازه کشف‌شده
+
+- **`state` در زمان لود آماده نیست** — هرگز `const IS_CHILD = state.ageGroup === 'child'` در سطح ماژول نگذارید؛
+  از تابع/گتر تنبل (`isChild()`) استفاده کنید و همان گتر را روی آبجکت `game` هم تکرار کنید
+  (`get testRounds() { return … }`) چون موتور مقادیر را در `create()` می‌خواند.
+- **`build.js` فقط `BUNDLE_ORDER` را باندل می‌کند** — اگر ماژول مشترکی (مثل `debrief`) در آن نباشد،
+  `dist/assessment/*.min.js` ساخته می‌شود ولی هرگز لود نمی‌شود ⟹ `window.X` تعریف‌نشده.
+- **موتور تمرین را خودش از نو شروع می‌کند** — پس از `practice-retry`، نمایش کارت روی `asm-stage` محرک را می‌پوشاند.
+  فقط پیام در `#asm-feedback` بدهید.
+- **پایان زودهنگام باید قبل از `recordTrial` تصمیم بگیرد** — الگوی `extra.endAfterThis` +
+  `state.lastTrialEndedWithFlag` در موتور.
+- **CRLF** — بعضی فایل‌ها `\r\n` دارند؛ جایگزینی رشته‌ای با `\n` شکست می‌خورد. ابتدا نرمال‌سازی کنید.
+- **`setTimeout` در موتور** — فقط یک مورد مجاز است (استراحت بین‌بلوکی)؛ تست روی «≤ ۱ و داخل بلوک v1.5.1» بسته شده است.
+- **فونت** — `Estedad` با `@font-face` از CDN و fallback `Vazirmatn`؛ لینک `rel="stylesheet"` روی `.woff2` کار نمی‌کند.
+- **Storage** — `saveDatabase` باید `InvalidStateError` را با یک retry و بازگشایی اتصال مدیریت کند.
 
 ---
 

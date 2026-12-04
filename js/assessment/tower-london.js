@@ -81,21 +81,21 @@
   let consecFail = 0;   // v1.6.4: شکست‌های متوالی در فاز آزمون
 
   function renderStage() {
-    const stage = document.getElementById('asm-stage');
-    if (!stage) return;
-
-    stage.innerHTML =
-      '<div class="asm-tl-board">' +
-        pegs.map(function (stack, i) {
-          return '<div class="asm-tl-peg' + (selected === i ? ' is-active' : '') + '" onclick="window._tlTap(' + i + ')">' +
-            stack.map(function (size) {
-              return '<div class="asm-tl-disc tl-size-' + size + (selected === i && size === stack[stack.length - 1] ? ' is-selected' : '') + '"></div>';
-            }).join('') +
-          '</div>';
-        }).join('') +
-      '</div>' +
-      '<div class="asm-tl-info">حداقل حرکات: ' + toFa(minMoves) + ' · حرکات تو: ' + toFa(moves) + '</div>' +
-      '<button class="asm-tl-skip" onclick="window._tlSkip()">رد کردن</button>';
+      const stage = document.getElementById('asm-stage');
+      if (!stage) return;
+      let boardHtml = '<div class="asm-tl-board">';
+      for (let i = 0; i < 3; i++) {
+          let discsHtml = '';
+          if (pegs[i]) {
+              pegs[i].forEach(function(size) {
+                  const isSel = (selected === i && size === pegs[i][pegs[i].length - 1]) ? ' is-selected' : '';
+                  discsHtml += '<div class="asm-tl-disc tl-size-' + size + isSel + '"></div>';
+              });
+          }
+          boardHtml += '<div class="asm-tl-peg" onclick="window._tlTap(' + i + ')">' + discsHtml + '</div>';
+      }
+      boardHtml += '</div>';
+      stage.innerHTML = '<div class="asm-tl-info">حداقل حرکات: ' + toFa(minMoves) + ' · حرکات تو: ' + toFa(moves) + '</div>' + boardHtml + '<button class="asm-tl-skip" onclick="window._tlSkip()">رد کردن</button>';
   }
 
   function finishRound(solved) {
@@ -115,7 +115,7 @@
         if (consecFail >= CFG.maxConsecutiveFail) { endAfterThis = true; consecFail = 0; }
       } else { consecFail = 0; }
     }
-    engineRef.recordTrial(rt, !!optimal, solved ? (optimal ? null : 'excess_moves') : 'timeout', {
+    engineRef.recordTrial(rt, !!solved, solved ? (optimal ? null : 'excess_moves') : 'timeout', {
       solved: !!solved,
       moves: moves,
       minMoves: minMoves,

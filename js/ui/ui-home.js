@@ -147,8 +147,8 @@ function renderHomeCards() {
             a.innerHTML =
                 '<div class="home-card-title">ارزیابی شناختی</div>' +
                 '<p class="home-card-text">' + (inProgress
-                    ? 'شما یک ارزیابی نیمه‌کاره دارید'
-                    : 'برای شناخت توانایی‌های مغزت، ارزیابی را شروع کن') + '</p>' +
+                    ? 'یه ارزیابی نیمه‌کاره داری!'
+                    : 'برای شناخت توانایی‌های مغزت، ارزیابی رو شروع کن') + '</p>' +
                 '<button class="home-card-btn" type="button" onclick="startAssessment()">' +
                     (inProgress ? 'ادامه ارزیابی' : 'شروع ارزیابی') + '</button>';
         }
@@ -180,7 +180,7 @@ function renderHomeCards() {
             w.innerHTML =
                 '<div class="dw-bg-shape"></div>' +
                 '<div class="dw-content">' +
-                    '<h2 class="dw-title">💪 تمرین امروز</h2>' +
+                    '<h2 class="dw-title"><i data-lucide="dumbbell" style="width:20px;height:20px;margin-left:6px;"></i>تمرین امروز</h2>' +
                     '<p class="dw-desc" id="dw-desc">۳ بازی برای تقویت مغزت آماده‌ست!</p>' +
                     '<div class="dw-games" id="dw-games-preview"></div>' +
                     '<button class="dw-btn" id="dw-start-btn" onclick="startDailyWorkout()">شروع تمرین 🚀</button>' +

@@ -2442,3 +2442,15 @@ body { padding-bottom: 92px; }
 .dw-btn { background: #00b894; color: #fff; }
 .home-card-btn:active { transform: scale(.97); }
 #home-workout-card { padding: 0; overflow: hidden; }
+
+/* ---------- انتخاب چندگانهٔ هدف (v1.8.6) ---------- */
+.goal-card.is-selected { box-shadow: 0 0 0 2px var(--color-primary), var(--shadow-md); }
+.goal-card.is-selected::after {
+    content: '✓';
+    position: absolute; top: 8px; left: 8px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--color-primary); color: #fff;
+    font-size: 12px; font-weight: 900; line-height: 20px; text-align: center;
+}
+.goal-card { position: relative; }
+#goal-continue-bar { margin: 16px auto 0; text-align: center; }

@@ -9,7 +9,8 @@
   const CFG = { practiceRounds: 4, responseWindowMs: 1500, practicePassRatio: 0.75, practiceMaxRetries: 2,
     get testRounds() { return isChild() ? 20 : 40; },
     get blockSize() { return isChild() ? 10 : 20; },
-    get restMs() { return isChild() ? 10000 : 20000; } };
+    get restMs() { return 10000; }   // v1.8.6
+  };
   let engineRef = null, timer = null, locked = false, currentRound = null;
   let deck = [], deckIdx = 0, deckPhase = null, deckEngine = null;
 

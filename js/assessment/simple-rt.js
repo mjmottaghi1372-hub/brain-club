@@ -30,7 +30,7 @@
         practicePassRatio: 0.75,  // v1.5.0: آستانهٔ قبولی تمرین
         practiceMaxRetries: 2,    // حداکثر ۳ تلاش (۱ + ۲ تکرار)
         get blockSize() { return isChild() ? 10 : 20; },   // v1.6.0
-        get restMs() { return isChild() ? 10000 : 20000; }   // v1.6.1
+        get restMs() { return 10000; }   // v1.8.6   // v1.6.1
     };
 
     let timers = [];
@@ -94,6 +94,11 @@
     // -------------------------------------------------
     function respond() {
         if (!engineRef || locked) return;
+        // v1.8.6: کلیک پیش از محرک = پاسخ زودهنگام (ثبت می‌شود)
+        if (!stimulusOn) {
+            engineRef.recordTrial(0, false, 'premature', { premature: true, isGo: currentIsGo });
+            return;
+        }
         // v1.6.6: فقط داخل پنجرهٔ پاسخ معتبر است
         if (engineRef.now() - onsetAt > CFG.responseWindowMs) return;
 

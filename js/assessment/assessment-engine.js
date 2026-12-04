@@ -78,7 +78,6 @@ const AssessmentEngine = (function () {
             const mean = rts.length ? rts.reduce((a, b) => a + b, 0) / rts.length : null;
             const goTrials = t.filter((x) => x.isGo === true);
             const nogoTrials = t.filter((x) => x.isGo === false);
-            const goHit = goTrials.filter((x) => x.correct).length;
             const misses = t.filter((x) => x.errorType === 'miss').length;
             const falseAlarm = t.filter((x) => x.errorType === 'false_alarm').length;
             // v1.6.8: دقت واقعی = (Go Hits + No-Go CR) / Total
@@ -93,7 +92,7 @@ const AssessmentEngine = (function () {
                     : null,
                 srt_go_trials: goTrials.length,
                 srt_nogo_trials: nogoTrials.length,
-                srt_go_hits: goHit,
+                srt_go_hits: goHits,
                 srt_miss_count: misses,
                 srt_false_alarms: falseAlarm,
                 srt_accuracy: t.length ? correctAll / t.length : null,
@@ -124,27 +123,55 @@ const AssessmentEngine = (function () {
         }
 
         if (gameKey === 'n-back') {
-            // v1.6.8: Hits/Misses/FA/CR بر اساس isTarget واقعی
+            // v1.8.5: تفکیک بر اساس سطح n و میانگین وزنی d′
+            const byN = {};
+            t.forEach((x) => {
+                const k = (typeof x.n === 'number') ? x.n : 1;
+                (byN[k] = byN[k] || []).push(x);
+            });
+            const levels = Object.keys(byN).map(Number).sort((a, b) => a - b);
+            const perLevel = [];
+            levels.forEach((k) => {
+                const g = byN[k];
+                const h = g.filter((x) => x.isTarget && x.correct).length;
+                const m = g.filter((x) => x.isTarget && !x.correct).length;
+                const f = g.filter((x) => !x.isTarget && !x.correct).length;
+                const r = g.filter((x) => !x.isTarget && x.correct).length;
+                const nt = h + m, nn = f + r;
+                const hrg = (h + 0.5) / (nt + 1);
+                const farg = (f + 0.5) / (nn + 1);
+                const didNothing = (h === 0 && f === 0);
+                perLevel.push({ n: k, trials: g.length, hits: h, misses: m, fa: f, cr: r,
+                                dprime: didNothing ? -1 : (_z(hrg) - _z(farg)) });
+            });
+
             const hits = t.filter((x) => x.isTarget && x.correct).length;
             const misses = t.filter((x) => x.isTarget && !x.correct).length;
-            const fa = t.filter((x) => !x.isTarget && !x.correct).length;   // شامل خطای Lure
+            const fa = t.filter((x) => !x.isTarget && !x.correct).length;
             const cr = t.filter((x) => !x.isTarget && x.correct).length;
             const nTarget = hits + misses;
             const nNonTarget = fa + cr;
-            // تصحیح log-linear برای پرهیز از نرخ‌های ۰ و ۱
             const hr = (hits + 0.5) / (nTarget + 1);
             const far = (fa + 0.5) / (nNonTarget + 1);
-            // v1.5.7: اگر کاربر هیچ پاسخی نداده (نه hit نه FA)، d′ باید ۰ باشد نه مثبت
             const didNothing = (hits === 0 && fa === 0);
+
+            // میانگین وزنی d′ بر اساس تعداد ترایال هر سطح
+            const totalN = perLevel.reduce((a, b) => a + b.trials, 0);
+            const weighted = totalN
+                ? (perLevel.reduce((a, b) => a + (b.dprime * b.trials), 0) / totalN)
+                : -1;
+
             return {
                 nback_hits: hits,
                 nback_misses: misses,
                 nback_false_alarms: fa,
                 nback_correct_rejections: cr,
-                nback_accuracy: t.length ? ((hits + cr) / t.length) : 0,   // v1.6.8
+                nback_accuracy: t.length ? ((hits + cr) / t.length) : 0,
                 nback_hit_rate: hr,
                 nback_false_alarm_rate: far,
-                nback_dprime: didNothing ? -1 : (_z(hr) - _z(far)),   // v1.5.9: جریمهٔ عدم پاسخ
+                nback_dprime: didNothing ? -1 : weighted,
+                nback_levels: perLevel,
+                nback_max_n: levels.length ? levels[levels.length - 1] : null,
                 nback_median_rt: _median(rts),
                 nback_targets: nTarget,
                 nback_nontargets: nNonTarget
@@ -153,19 +180,21 @@ const AssessmentEngine = (function () {
 
         // استروپ و فلنکر: دقت + RT + اثر تداخل (تفاوت هم‌خوان و ناهم‌خوان)
         if (gameKey === 'tower-london') {
-            // v1.6.3: حرکات اضافی، زمان حل، موفقیت بهینه
+            // v1.8.5: correct = solved · optimal_rate جداگانه
             const okTl = t.filter((x) => x.correct).length;
+            const optTl = t.filter((x) => x.optimal).length;
             const extra = t.map((x) => (typeof x.extraMoves === 'number' ? x.extraMoves : 0));
-            const solved = t.filter((x) => x.solved).length;
             return {
                 tl_accuracy: t.length ? (okTl / t.length) : null,
-                tl_solved: solved,
-                tl_optimal: okTl,
+                tl_optimal_rate: t.length ? (optTl / t.length) : null,
+                tl_solved: okTl,
+                tl_optimal: optTl,
                 tl_extra_moves: extra.length ? (extra.reduce((a, b) => a + b, 0) / extra.length) : null,
                 tl_median_rt: _median(rts),
                 tl_valid_trials: t.length
             };
         }
+
         if (gameKey === 'task-switching') {
             // v1.6.2: هزینهٔ تغییر = RT سوییچ − RT تکرار
             const okTs = t.filter((x) => x.correct);
@@ -183,22 +212,28 @@ const AssessmentEngine = (function () {
                 ts_valid_trials: t.length
             };
         }
-        if (gameKey === 'classic-stroop' || gameKey === 'flanker') {
-            const prefix = (gameKey === 'classic-stroop') ? 'st' : 'fl';
-            const con = t.filter((x) => x.isCongruent && x.correct && x.rtMs !== null).map((x) => x.rtMs);
-            const inc = t.filter((x) => !x.isCongruent && x.correct && x.rtMs !== null).map((x) => x.rtMs);
+        if (gameKey === 'flanker') {
+            // v1.8.5: سه شرط — هم‌خوان / ناهم‌خوان / ناسازگار
+            const rtOf = (x) => (typeof x.rtMs === 'number' ? x.rtMs : null);
+            const con = t.filter((x) => x.isCongruent).map(rtOf).filter((v) => v !== null);
+            const inc = t.filter((x) => !x.isCongruent && !x.isIncompatible).map(rtOf).filter((v) => v !== null);
+            const bad = t.filter((x) => x.isIncompatible).map(rtOf).filter((v) => v !== null);
             const conMed = _median(con);
             const incMed = _median(inc);
-            const out = {};
-            out[prefix + '_correct'] = t.filter((x) => x.correct).length;
-            out[prefix + '_trials'] = t.length;
-            out[prefix + '_accuracy'] = t.length ? out[prefix + '_correct'] / t.length : null;
-            out[prefix + '_median_rt'] = _median(rts);
-            out[prefix + '_congruent_rt'] = conMed;
-            out[prefix + '_incongruent_rt'] = incMed;
-            out[prefix + '_interference_ms'] = (conMed !== null && incMed !== null) ? (incMed - conMed) : null;
-            out[prefix + '_timeouts'] = t.filter((x) => x.rtMs === null).length;
-            return out;
+            const badMed = _median(bad);
+            const okF = t.filter((x) => x.correct).length;
+            return {
+                fl_correct: okF,
+                fl_trials: t.length,
+                fl_accuracy: t.length ? (okF / t.length) : null,
+                fl_median_rt: _median(rts),
+                fl_congruent_rt: conMed,
+                fl_incongruent_rt: incMed,
+                fl_incompatible_rt: badMed,
+                fl_interference_ms: (conMed !== null && incMed !== null && badMed !== null)
+                    ? (((incMed + badMed) / 2) - conMed) : null,
+                fl_timeouts: t.filter((x) => x.rtMs === null).length
+            };
         }
 
         return {};
@@ -276,8 +311,14 @@ const AssessmentEngine = (function () {
                 const passRatio = (typeof game.practicePassRatio === 'number') ? game.practicePassRatio : null;
                 if (passRatio !== null) {
                     const pt = s.trials.filter(function (t) { return t.isPractice; });
+                    // v1.8.3: اگر هیچ تریال تمرینی ثبت نشده، مستقیم به آزمون برو
+                    if (pt.length === 0) {
+                        s.phase = 'ready';
+                        if (typeof deps.onPhase === 'function') deps.onPhase('ready');
+                        return;
+                    }
                     const okCount = pt.filter(function (t) { return t.correct; }).length;
-                    const acc = pt.length ? (okCount / pt.length) : 1;
+                    const acc = okCount / pt.length;
 
                     if (acc < passRatio) {
                         const maxRetries = (typeof game.practiceMaxRetries === 'number') ? game.practiceMaxRetries : 0;

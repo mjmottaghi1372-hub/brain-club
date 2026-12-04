@@ -518,47 +518,14 @@
 .dash-resume-btn:hover { filter: brightness(1.06); }
 .dash-resume-btn:active { transform: scale(.95); }
 
-/* ---------- Tower of London (v1.6.7) ---------- */
-.asm-tl-board { display: flex; justify-content: center; align-items: flex-end; gap: 20px; height: 180px; margin: 20px 0; padding: 0 20px; }
-.asm-tl-peg {
-    flex: 1; max-width: 80px; height: 100%;
-    display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-start;
-    border-bottom: 6px solid #8a6a4f; border-radius: 0 0 8px 8px;
-    background: rgba(0, 0, 0, .03); cursor: pointer; padding-bottom: 4px;
-}
-.asm-tl-peg.is-active { background: rgba(0, 0, 0, .09); }
-.asm-tl-disc { height: 22px; border-radius: 11px; margin-top: 2px; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2); }
-.asm-tl-disc.is-selected { outline: 3px solid #111; }
-.tl-size-1 { width: 40px; background: #27ae60; }
-.tl-size-2 { width: 60px; background: #3498db; }
-.tl-size-3 { width: 80px; background: #e74c3c; }
-.asm-tl-info { text-align: center; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
-.asm-tl-skip { font-size: 12px; padding: 4px 10px; opacity: .5; margin-top: 10px; background: transparent; color: #666; border: 1px solid #ccc; border-radius: 8px; cursor: pointer; display: block; margin-inline: auto; }
-
-/* ---------- گزارش بالینی (v1.7.0) ---------- */
-.asm-report-box {
-    margin-top: 22px; background: #fff; border-radius: 16px; padding: 18px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, .08); text-align: right;
-    font-family: inherit; line-height: 1.9;
-}
-.asm-report-title { font-size: 16px; font-weight: 900; margin-bottom: 10px; color: #222; }
-.asm-report-sub { font-size: 13px; font-weight: 800; margin: 14px 0 6px; color: #444; }
-.asm-report-row { padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, .07); }
-.asm-report-head { display: flex; justify-content: space-between; align-items: center; }
-.asm-report-name { font-size: 13px; font-weight: 800; color: #222; }
-.asm-report-pct { font-size: 14px; font-weight: 900; }
-.asm-report-text { font-size: 12.5px; color: #555; margin-top: 4px; }
-
-/* ---------- تحلیل بوم‌شناختی (v1.7.1) ---------- */
-.asm-eco-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 8px; }
-.asm-eco-card {
-    background: rgba(255, 255, 255, .8);
-    border-radius: 12px;
-    padding: 16px;
-    box-shadow: var(--shadow-sm);
-    border-right: 4px solid var(--color-primary);
-}
-.asm-eco-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.asm-eco-name { font-size: 13px; font-weight: 900; color: #222; }
-.asm-eco-pct { font-size: 14px; font-weight: 900; }
-.asm-eco-text { font-size: 12.5px; line-height: 1.9; color: #444; }
+/* ---------- Tower of London (v1.8.5) ---------- */
+.asm-tl-board { display: flex; justify-content: center; align-items: flex-end; gap: 10px; height: 200px; margin: 20px 0; width: 100%; }
+.asm-tl-peg { flex: 0 0 28%; max-width: 90px; height: 100%; display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-start; border-bottom: 6px solid #8a6a4f; border-radius: 0 0 8px 8px; background: rgba(0, 0, 0, 0.04); cursor: pointer; padding-bottom: 4px; }
+.asm-tl-peg:hover { background: rgba(0, 0, 0, 0.08); }
+.asm-tl-disc { height: 20px; border-radius: 10px; margin-top: 3px; box-shadow: inset 0 -2px 4px rgba(0,0,0,0.3), 0 2px 4px rgba(0,0,0,0.2); }
+.tl-size-1 { width: 45px; background: #27ae60; }
+.tl-size-2 { width: 65px; background: #3498db; }
+.tl-size-3 { width: 85px; background: #e74c3c; }
+.asm-tl-disc.is-selected { outline: 3px solid #111; transform: scale(1.05); }
+.asm-tl-info { text-align: center; font-size: 14px; font-weight: 800; margin: 10px 0; color: #333; }
+.asm-tl-skip { display: block; margin: 10px auto 0; padding: 6px 16px; font-size: 12px; font-weight: 700; background: transparent; color: #888; border: 1px solid #ccc; border-radius: 20px; cursor: pointer; }
