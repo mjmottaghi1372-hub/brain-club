@@ -54,7 +54,7 @@
     --font-md: 16px;
     --font-lg: 20px;
     --font-xl: 28px;
-    --font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+    --font-family: 'Estedad', 'Vazirmatn', Tahoma, Arial, sans-serif;   /* v1.8.0 */
     --font-family-system: Tahoma, 'Segoe UI', Arial, sans-serif;
 
     /* ---------- حرکت ---------- */

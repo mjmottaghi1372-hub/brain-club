@@ -148,7 +148,7 @@ function renderHomeCards() {
                 '<div class="home-card-title">ارزیابی شناختی</div>' +
                 '<p class="home-card-text">' + (inProgress
                     ? 'شما یک ارزیابی نیمه‌کاره دارید'
-                    : 'برای شناخت توانایی‌های مغزی خود، ارزیابی را شروع کنید') + '</p>' +
+                    : 'برای شناخت توانایی‌های مغزت، ارزیابی را شروع کن') + '</p>' +
                 '<button class="home-card-btn" type="button" onclick="startAssessment()">' +
                     (inProgress ? 'ادامه ارزیابی' : 'شروع ارزیابی') + '</button>';
         }
